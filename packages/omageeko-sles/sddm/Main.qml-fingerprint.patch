@@ -1,5 +1,6 @@
-# omageeko: fingerprint login hint on the greeter (shown when /etc/pam.d/sddm has pam_fprintd),
-# PAM messages while it waits for a finger, Qt6 signal-handler syntax for Keys.onPressed.
+# omageeko: fingerprint login next to the password field (omageeko-greeter-fingerprint.service
+# publishes /run/sddm/omageeko-fp/{ready,match}; on a match the greeter logs in by itself),
+# and Qt6 signal-handler syntax for Keys.onPressed.
 # Applied by omageeko-sles.spec to the vendored upstream Main.qml (patch -p1 --fuzz=0).
 --- a/Main.qml
 +++ b/Main.qml
@@ -7,72 +8,78 @@
  
    property string currentUser: userModel.lastUser
    property bool loginFailed: false
-+  // omageeko: fingerprint login. /etc/pam.d/sddm tries the password first and
-+  // falls through to pam_fprintd, so Enter on an empty field waits for a finger.
-+  // Shown only when that PAM file has pam_fprintd (read with XHR; needs
-+  // QML_XHR_ALLOW_FILE_READ=1 from 10-omarchy.conf's GreeterEnvironment).
-+  property bool fingerprintEnabled: false
-+  property bool fingerprintWaiting: false
-+  property string pamMessage: ""
++  // omageeko: fingerprint login next to the password. omageeko-greeter-fingerprint.service
++  // (root) listens for the finger while the greeter is up and publishes
++  // /run/sddm/omageeko-fp/ready (user) and, on a match, .../match (user + time). This polls
++  // both (XHR file reads: QML_XHR_ALLOW_FILE_READ=1 from 10-omarchy.conf) and logs in with
++  // an empty password; /etc/pam.d/sddm's pam_exec line accepts the fresh token.
++  property bool fingerprintReady: false
++  property bool fingerprintLogin: false
    property int sessionIndex: {
      for (var i = 0; i < sessionModel.rowCount(); i++) {
        var name = (sessionModel.data(sessionModel.index(i, 0), Qt.DisplayRole) || "").toString()
-@@ -21,6 +28,8 @@
+@@ -21,6 +28,7 @@
    Connections {
      target: sddm
      function onLoginFailed() {
-+      root.fingerprintWaiting = false
-+      root.pamMessage = ""
++      root.fingerprintLogin = false
        root.loginFailed = true
        password.text = ""
        password.focus = true
-@@ -28,6 +37,9 @@
-     function onLoginSucceeded() {
-       root.loginFailed = false
-     }
-+    function onInformationMessage(message) {
-+      root.pamMessage = message
-+    }
-   }
- 
-   Column {
-@@ -101,8 +113,9 @@
+@@ -101,7 +109,7 @@
  
            onTextChanged: root.loginFailed = false
  
 -          Keys.onPressed: {
 +          Keys.onPressed: function(event) {
              if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-+              root.fingerprintWaiting = root.fingerprintEnabled && password.text === ""
                sddm.login(root.currentUser, password.text, root.sessionIndex)
                event.accepted = true
-             }
-@@ -111,7 +124,27 @@
+@@ -111,6 +119,47 @@
        }
      }
  
 +    Text {
-+      visible: root.fingerprintEnabled
++      visible: root.fingerprintReady
 +      anchors.horizontalCenter: parent.horizontalCenter
 +      font.family: "JetBrainsMono Nerd Font"
 +      font.pixelSize: 18
-+      color: root.fingerprintWaiting ? "#A8CD76" : "#7f849c"
-+      text: "\u{f0237}  " + (root.fingerprintWaiting
-+        ? (root.pamMessage !== "" ? root.pamMessage : "Touch the fingerprint sensor")
-+        : "Fingerprint: press Enter, then touch the sensor")
++      color: root.fingerprintLogin ? "#A8CD76" : "#7f849c"
++      text: "\u{f0237}  " + (root.fingerprintLogin ? "Fingerprint recognized" : "Touch the sensor or type your password")
 +    }
 +
-   }
- 
--  Component.onCompleted: password.forceActiveFocus()
-+  Component.onCompleted: {
-+    password.forceActiveFocus()
++  }
++
++  function readFile(path, done) {
 +    var xhr = new XMLHttpRequest()
 +    xhr.onreadystatechange = function() {
 +      if (xhr.readyState === XMLHttpRequest.DONE)
-+        root.fingerprintEnabled = /^\s*auth\s+\S+\s+pam_fprintd\.so/m.test(xhr.responseText || "")
++        done((xhr.responseText || "").trim())
 +    }
-+    xhr.open("GET", "file:///etc/pam.d/sddm")
++    xhr.open("GET", "file://" + path)
 +    xhr.send()
 +  }
- }
++
++  Timer {
++    interval: 400
++    repeat: true
++    running: true
++    onTriggered: {
++      // The service reads the same [Last] User= as userModel.lastUser; it stands in
++      // when the greeter has none.
++      root.readFile("/run/sddm/omageeko-fp/ready", function(user) {
++        root.fingerprintReady = user !== "" && (root.currentUser === "" || user === root.currentUser)
++      })
++      if (root.fingerprintLogin)
++        return
++      root.readFile("/run/sddm/omageeko-fp/match", function(match) {
++        var user = match.split(" ")[0]
++        if (!root.fingerprintLogin && user !== "" && (root.currentUser === "" || user === root.currentUser)) {
++          root.fingerprintLogin = true
++          sddm.login(user, "", root.sessionIndex)
++        }
++      })
++    }
+   }
+ 
+   Component.onCompleted: password.forceActiveFocus()

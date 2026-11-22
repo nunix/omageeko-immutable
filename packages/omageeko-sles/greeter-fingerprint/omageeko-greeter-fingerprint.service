@@ -1,0 +1,14 @@
+[Unit]
+Description=omageeko: fingerprint login at the SDDM greeter
+After=sddm.service
+PartOf=sddm.service
+ConditionPathExists=/usr/bin/fprintd-verify
+
+[Service]
+ExecStart=/usr/bin/bash /usr/libexec/omageeko-sles/greeter-fingerprint
+Restart=on-failure
+RestartSec=5
+PrivateTmp=yes
+
+[Install]
+WantedBy=sddm.service

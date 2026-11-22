@@ -5,7 +5,7 @@
 
 Name:           omageeko-sles
 Version:        1
-Release:        2.omageeko%{?dist}
+Release:        3.omageeko%{?dist}
 Summary:        System hooks for the userland Omarchy desktop on SLES Immutable
 License:        MIT
 URL:            https://github.com/omacom/omarchy
@@ -14,6 +14,7 @@ Source1:        omarchy-lock-password
 # sddm/: upstream's SDDM theme + greeter config, vendored (see sddm/README)
 BuildArch:      noarch
 BuildRequires:  patch
+BuildRequires:  systemd-rpm-macros
 Requires:       uwsm
 Requires:       hyprland
 Requires:       quickshell
@@ -36,6 +37,10 @@ Requires:       jetbrains-mono-nerd-fonts
 Upstream Omarchy's SDDM setup for SLES: /etc/sddm.conf.d/10-omarchy.conf (Wayland greeter
 started by start-hyprland with /usr/share/sddm/hyprland.lua) and the "omarchy" theme.
 Installed by sles/layers/03-omarchy when SDDM is the display manager.
+Also fingerprint login next to the password (greeter-fingerprint/): a root service
+listens for the finger while the greeter is up, and the PAM file that accepts its token
+(/usr/share/omageeko-sles/pam.d/sddm-fingerprint). Layer 05 installs that file as
+/etc/pam.d/sddm and enables the service on profiles with fprintd-pam.
 
 %prep
 # Main.qml stays upstream's in sddm/omarchy (verify.sh compares it); omageeko's changes are a patch
@@ -51,6 +56,10 @@ install -Dm644 %{_sourcedir}/sddm/10-omarchy.conf %{buildroot}%{_sysconfdir}/sdd
 install -Dm644 %{_sourcedir}/sddm/hyprland.lua %{buildroot}%{_datadir}/sddm/hyprland.lua
 install -d %{buildroot}%{_datadir}/sddm/themes/omarchy
 install -m644 theme/* %{buildroot}%{_datadir}/sddm/themes/omarchy/
+install -Dm755 %{_sourcedir}/greeter-fingerprint/greeter-fingerprint %{buildroot}%{_libexecdir}/omageeko-sles/greeter-fingerprint
+install -Dm755 %{_sourcedir}/greeter-fingerprint/greeter-fingerprint-check %{buildroot}%{_libexecdir}/omageeko-sles/greeter-fingerprint-check
+install -Dm644 %{_sourcedir}/greeter-fingerprint/omageeko-greeter-fingerprint.service %{buildroot}%{_unitdir}/omageeko-greeter-fingerprint.service
+install -Dm644 %{_sourcedir}/greeter-fingerprint/pam-sddm-fingerprint %{buildroot}%{_datadir}/omageeko-sles/pam.d/sddm-fingerprint
 
 %files
 %{_datadir}/wayland-sessions/omarchy.desktop
@@ -60,3 +69,6 @@ install -m644 theme/* %{buildroot}%{_datadir}/sddm/themes/omarchy/
 %config(noreplace) %{_sysconfdir}/sddm.conf.d/10-omarchy.conf
 %{_datadir}/sddm/hyprland.lua
 %{_datadir}/sddm/themes/omarchy
+%{_libexecdir}/omageeko-sles
+%{_unitdir}/omageeko-greeter-fingerprint.service
+%{_datadir}/omageeko-sles

@@ -1,0 +1,76 @@
+#!/bin/bash
+# omageeko-sles: fingerprint login at the SDDM greeter, alongside the password field.
+# SDDM runs one PAM conversation at a time ("Existing authentication ongoing, aborting"),
+# so a pam_fprintd wait would block a typed password. Instead this service (root) listens
+# for the finger itself while a greeter session is active and, on a match, leaves a
+# root-owned token for 15 s. The theme sees it and logs in with an empty password;
+# /etc/pam.d/sddm's first auth line (greeter-fingerprint-check) accepts the token.
+# Files, readable by the greeter: /run/sddm/omageeko-fp/{ready,match}.
+# Started with sddm.service (omageeko-greeter-fingerprint.service, enabled by layer 05).
+set -u
+
+DIR=/run/sddm/omageeko-fp
+pid=""
+out=$(mktemp)
+
+cleanup() {
+  [[ -n $pid ]] && kill "$pid" 2>/dev/null
+  rm -rf "$DIR" "$out"
+}
+trap 'cleanup; exit 0' TERM INT
+
+last_user() {
+  sed -n '/^\[Last\]/,/^\[/s/^User=//p' /var/lib/sddm/state.conf 2>/dev/null | head -1
+}
+
+greeter_up() {
+  local s
+  for s in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+    [[ $(loginctl show-session "$s" -p Class --value 2>/dev/null) == greeter &&
+       $(loginctl show-session "$s" -p Active --value 2>/dev/null) == yes ]] && return 0
+  done
+  return 1
+}
+
+publish() {  # publish <name> <content>: atomic, world-readable, root-owned
+  mkdir -p -m 0755 "$DIR"
+  printf '%s\n' "$2" > "$DIR/.$1"
+  chmod 0644 "$DIR/.$1"
+  mv -f "$DIR/.$1" "$DIR/$1"
+}
+
+while true; do
+  if ! greeter_up; then
+    rm -f "$DIR/ready" "$DIR/match"
+    sleep 1
+    continue
+  fi
+  user=$(last_user)
+  if [[ ! $user =~ ^[a-z_][a-z0-9_.-]*$ ]] || ! fprintd-list "$user" 2>/dev/null | grep -q ' - #'; then
+    rm -f "$DIR/ready"
+    sleep 5
+    continue
+  fi
+  publish ready "$user"
+
+  fprintd-verify "$user" > "$out" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    greeter_up || { kill "$pid" 2>/dev/null; break; }
+    sleep 0.5
+  done
+  wait "$pid" 2>/dev/null
+  pid=""
+
+  if grep -q 'result: verify-match' "$out"; then
+    publish match "$user $(date +%s)"
+    # the greeter logs in within a second; the token lives 15 s at most
+    for _ in $(seq 30); do
+      greeter_up && [[ -f $DIR/match ]] || break
+      sleep 0.5
+    done
+    rm -f "$DIR/match"
+  else
+    sleep 1  # no match, sensor busy or gone: try again
+  fi
+done

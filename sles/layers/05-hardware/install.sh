@@ -24,6 +24,12 @@ HOST_PACKAGES="$OMAGEEKO_SLES/hosts/$PROFILE/host.packages"
 # every bare-metal profile, like omageeko's layer 05 extras
 COMMON_PACKAGES=(usbmuxd imobiledevice-tools)
 SYSTEM_UNITS=(power-profiles-daemon.service omageeko-bt-device-privacy.service omageeko-bt-device-privacy.timer)
+# Fingerprint login at the SDDM greeter (omageeko-sles-sddm, layer 03): profiles with fprintd-pam
+FP_PAM_SRC=/usr/share/omageeko-sles/pam.d/sddm-fingerprint
+fingerprint_login() {
+  [[ -f $HOST_PACKAGES ]] && grep -qxE '[[:space:]]*fprintd-pam[[:space:]]*' "$HOST_PACKAGES" &&
+    [[ $(target_dm) == sddm ]]
+}
 
 parse_phase "$@"
 require_sles_immutable
@@ -39,6 +45,13 @@ if [[ $PHASE != user ]]; then
   host_install "${pkgs[@]}"
   install_from_repo 05 omageeko-hardware bluez-tools ipheth-kmp-default
   root=$(target_root)
+  fingerprint_login && SYSTEM_UNITS+=(omageeko-greeter-fingerprint.service)
+  # /etc is per snapshot here: write it inside the transaction, not on the running system
+  if fingerprint_login && ! sudo cmp -s "$root$FP_PAM_SRC" "$root/etc/pam.d/sddm"; then
+    log "Fingerprint login at the greeter: /etc/pam.d/sddm from omageeko-sles-sddm"
+    tu_run "install -m644 $FP_PAM_SRC /etc/pam.d/sddm"
+    root=$(target_root)
+  fi
   todo=()
   for u in "${SYSTEM_UNITS[@]}"; do
     sudo systemctl --root="$root" is-enabled -q "$u" 2>/dev/null || todo+=("$u")

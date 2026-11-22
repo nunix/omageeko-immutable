@@ -26,6 +26,10 @@ done
 for u in power-profiles-daemon.service omageeko-bt-device-privacy.service omageeko-bt-device-privacy.timer bluetooth.service; do
   systemctl is-enabled -q "$u" 2>/dev/null && ok "$u enabled" || bad "$u not enabled"
 done
+if [[ -f $HOST_PACKAGES ]] && grep -qxE '[[:space:]]*fprintd-pam[[:space:]]*' "$HOST_PACKAGES" && [[ $(target_dm running) == sddm ]]; then
+  cmp -s /usr/share/omageeko-sles/pam.d/sddm-fingerprint /etc/pam.d/sddm && ok "greeter fingerprint: /etc/pam.d/sddm" || bad "greeter fingerprint: /etc/pam.d/sddm differs from omageeko-sles-sddm's"
+  systemctl is-enabled -q omageeko-greeter-fingerprint.service && ok "omageeko-greeter-fingerprint.service enabled" || bad "omageeko-greeter-fingerprint.service not enabled"
+fi
 systemctl --user is-enabled -q bt-agent.service 2>/dev/null && ok "bt-agent.service (user) enabled" || bad "bt-agent.service (user) not enabled"
 if [[ -f $HOME/.config/omageeko/monitor-wake-kick ]]; then
   systemctl --user is-enabled -q omageeko-monitor-wake-kick.service && ok "monitor wake kick enabled" || bad "monitor wake kick not enabled"

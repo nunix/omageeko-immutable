@@ -1,0 +1,17 @@
+#%PAM-1.0
+# omageeko-sles (layer 05 installs this as /etc/pam.d/sddm on profiles with fprintd-pam):
+# /usr/lib/pam.d/sddm plus fingerprint login. omageeko-greeter-fingerprint.service
+# verifies the finger while the greeter is up and leaves a 15 s token; the greeter then
+# logs in with an empty password and the pam_exec line accepts it. A typed password goes
+# through common-auth as usual. Fingerprint login is fine here: the keyring is unencrypted.
+auth     requisite      pam_nologin.so
+auth     [success=done default=ignore] pam_exec.so quiet /usr/libexec/omageeko-sles/greeter-fingerprint-check
+auth     substack       common-auth
+account  substack       common-account
+account  include        postlogin-account
+password substack       common-password
+password include        postlogin-password
+session  required       pam_loginuid.so
+session  optional       pam_keyinit.so revoke force
+session  substack       common-session
+session  include        postlogin-session

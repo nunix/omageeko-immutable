@@ -1,0 +1,10 @@
+#!/bin/bash
+# omageeko-sles: pam_exec helper, first auth line of /etc/pam.d/sddm. Succeeds once if
+# omageeko-greeter-fingerprint.service matched PAM_USER's finger in the last 15 s.
+f=/run/sddm/omageeko-fp/match
+[[ -f $f && ! -L $f && $(stat -c %u "$f") == 0 ]] || exit 1
+read -r user stamp < "$f" || exit 1
+[[ -n ${PAM_USER:-} && $user == "$PAM_USER" && $stamp =~ ^[0-9]+$ ]] || exit 1
+(( $(date +%s) - stamp <= 15 )) || exit 1
+rm -f "$f"
+exit 0

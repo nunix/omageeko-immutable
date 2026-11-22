@@ -1,0 +1,138 @@
+#!/bin/bash
+# Move /home off the small root btrfs onto the big /var btrfs, without resizing anything.
+#
+# SLES 16.1 Immutable's default layout puts /home as @/home on the root filesystem
+# (25 GB here, shared with every root snapshot) and gives /var its own partition with
+# the rest of the disk. An immutable desktop keeps nearly everything in userland
+# (rootless podman, mise, Flatpak --user, the distroboxes), so /home fills the root fs.
+# This puts /home on a "home" subvolume of the /var btrfs (also visible as /var/home,
+# which SELinux already labels like /home: file_contexts.subs_dist).
+#
+#   stage    create the subvolume, copy /home into it now (live), and in the pending
+#            snapshot: point /home in fstab at it, plus a one-shot boot unit that does the
+#            final sync from the old @/home before /home is mounted (nothing running yet).
+#            If that sync fails, /home doesn't mount (x-systemd.requires): data stays
+#            consistent, and the previous snapshot boots the old layout.
+#   status   where /home lives, and what's staged
+#   cleanup  after the move is verified: empty the old @/home on the root fs (asks first)
+#
+# Usage: sles/tools/move-home-to-var <stage|status|cleanup>   (runs sudo itself)
+
+source "$(dirname "$(readlink -f "$0")")/../lib/common.sh"
+
+MARKER=/var/lib/omageeko/home-moved
+UNIT=omageeko-move-home.service
+STAGE_DIR=/var/lib/omageeko/move-home
+
+root_uuid() { findmnt -no UUID /; }
+var_uuid() { findmnt -no UUID /var; }
+home_uuid() { findmnt -no UUID /home; }
+home_on_root() { [[ $(home_uuid) == "$(root_uuid)" ]]; }
+var_is_separate_btrfs() {
+  [[ $(findmnt -no FSTYPE /var) == btrfs && -n $(var_uuid) && $(var_uuid) != "$(root_uuid)" ]]
+}
+# the root fs subvolume /home is mounted from, as written in fstab (@/home by default)
+old_subvol() {
+  awk -v u="UUID=$(root_uuid)" '$1==u && $2=="/home" {print $4}' /etc/fstab |
+    tr ',' '\n' | sed -n 's/^subvol=//p' | head -1
+}
+
+cmd_status() {
+  printf '/home: %s (%s)\n' "$(findmnt -no SOURCE /home)" "$(df -h --output=avail /home | tail -1 | tr -d ' ') free"
+  if home_on_root; then echo "  on the root filesystem"; else echo "  not on the root filesystem"; fi
+  sudo btrfs subvolume show /var/home &>/dev/null && echo "/var/home subvolume: present" || echo "/var/home subvolume: none"
+  [[ -f $MARKER ]] && echo "final sync done: $(cat "$MARKER")"
+  local nr; nr=$(target_root)
+  sudo grep -E '[[:space:]]/home[[:space:]]' "$nr/etc/fstab" | sed 's/^/next boot fstab: /'
+}
+
+cmd_stage() {
+  var_is_separate_btrfs || die "/var isn't a separate btrfs; nothing to move onto"
+  if ! home_on_root; then
+    log "/home is already off the root filesystem ($(findmnt -no SOURCE /home)); nothing to do"
+    return 0
+  fi
+  local old; old=$(old_subvol)
+  [[ -n $old ]] || die "no subvol= for /home in /etc/fstab; refusing to guess"
+  local need avail
+  need=$(sudo du -sxb /home | cut -f1)
+  avail=$(df -B1 --output=avail /var | tail -1)
+  (( avail > need * 2 )) || die "/var has $(numfmt --to=iec "$avail") free, /home needs $(numfmt --to=iec "$need") (x2)"
+
+  if ! sudo btrfs subvolume show /var/home &>/dev/null; then
+    [[ -e /var/home ]] && die "/var/home exists and isn't a subvolume"
+    log "Creating the /var/home subvolume"
+    sudo btrfs subvolume create /var/home >/dev/null
+    sudo chmod --reference=/home /var/home
+    sudo chown --reference=/home /var/home
+  fi
+  sudo restorecon /var/home
+  log "Copying /home to /var/home ($(numfmt --to=iec "$need"); live, the final sync runs at boot)"
+  # vanished/changed files while the session runs are expected (exit 24); the boot sync fixes them
+  sudo rsync -aHAXS --numeric-ids --delete /home/ /var/home/ || (( $? == 24 ))
+
+  # boot-time final sync, then fstab, both into the pending snapshot (/etc is per snapshot)
+  sudo mkdir -p "$STAGE_DIR"
+  sudo tee "$STAGE_DIR/final-sync.sh" >/dev/null <<EOF
+#!/bin/bash
+# omageeko: final copy of /home (old: $old on the root fs) to /var/home, before /home is
+# mounted. Written by sles/tools/move-home-to-var; does nothing once $MARKER exists.
+set -euo pipefail
+src=/run/omageeko-oldhome
+mkdir -p "\$src"
+mount -o ro,subvol=$old UUID=$(root_uuid) "\$src"
+trap 'umount "\$src" || true' EXIT
+rsync -aHAXS --numeric-ids --delete "\$src/" /var/home/
+date -Is > $MARKER
+EOF
+  sudo tee "$STAGE_DIR/$UNIT" >/dev/null <<EOF
+[Unit]
+Description=omageeko: final copy of /home to the /var btrfs before it is mounted
+DefaultDependencies=no
+Requires=var.mount
+After=var.mount
+Before=home.mount local-fs.target
+ConditionPathExists=!$MARKER
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /etc/omageeko/move-home-final-sync.sh
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=local-fs.target
+EOF
+  local line="UUID=$(var_uuid)  /home  btrfs  subvol=/home,x-systemd.requires=$UNIT  0  0"
+  log "Pending snapshot: /home from the /var btrfs, final sync at boot ($UNIT)"
+  tu_run "install -Dm755 $STAGE_DIR/final-sync.sh /etc/omageeko/move-home-final-sync.sh
+install -m644 $STAGE_DIR/$UNIT /etc/systemd/system/$UNIT
+systemctl enable $UNIT
+sed -i -E 's|^(UUID=$(root_uuid)[[:space:]]+/home[[:space:]].*)|# omageeko: /home moved to the /var btrfs (sles/tools/move-home-to-var); was:\n# \1\n$line|' /etc/fstab
+grep -q '^UUID=$(var_uuid)  /home ' /etc/fstab"
+  log "Staged. Reboot to switch; the old $old stays as it is until 'move-home-to-var cleanup'."
+}
+
+cmd_cleanup() {
+  home_on_root && die "/home is still on the root filesystem; reboot after 'stage' first"
+  [[ -f $MARKER ]] || die "no $MARKER: the final sync never completed"
+  local old
+  old=$(sudo awk '/^# UUID=.*[[:space:]]\/home[[:space:]]/ {print $5}' /etc/fstab | tr ',' '\n' | sed -n 's/^subvol=//p' | head -1)
+  [[ -n $old ]] || die "can't find the old /home subvolume in /etc/fstab's comment"
+  local mnt; mnt=$(mktemp -d)
+  sudo mount -o subvol="$old" "UUID=$(root_uuid)" "$mnt"
+  log "Old $old holds $(sudo du -sh "$mnt" | cut -f1): $(sudo ls "$mnt" | tr '\n' ' ')"
+  read -r -p "Delete everything in the old $old on the root filesystem? [y/N] " a
+  if [[ $a == [yY] ]]; then
+    sudo find "$mnt" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+    log "Emptied; root filesystem: $(df -h --output=avail / | tail -1 | tr -d ' ') free"
+  fi
+  sudo umount "$mnt"; rmdir "$mnt"
+}
+
+case ${1:-} in
+  stage) cmd_stage ;;
+  status) cmd_status ;;
+  cleanup) cmd_cleanup ;;
+  *) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac
