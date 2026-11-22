@@ -10,10 +10,13 @@ v=$(rpm -q --qf '%{VERSION}-%{RELEASE}' omageeko-sles 2>/dev/null) && ok "omagee
 [[ -f /etc/pam.d/omarchy-lock-password ]] && ok "lock PAM" || bad "lock PAM missing"
 if [[ $(target_dm running) == sddm ]]; then
   rpm -q omageeko-sles-sddm &>/dev/null && ok "omageeko-sles-sddm (Omarchy greeter + theme)" || bad "omageeko-sles-sddm not installed"
-  # vendored copy vs the userland tree (drift after an upstream bump)
+  # vendored copy vs the userland tree (drift after an upstream bump). Main.qml is compared in
+  # the checkout: the installed one carries omageeko's fingerprint patch.
   for f in omarchy/Main.qml hyprland.lua; do
     up="$OMARCHY_USER_PATH/default/sddm/$f"
-    [[ ! -f $up ]] || cmp -s "$up" "/usr/share/sddm/${f/omarchy\//themes/omarchy/}" && ok "SDDM $f matches upstream" ||
+    mine="/usr/share/sddm/${f/omarchy\//themes/omarchy/}"
+    [[ $f == omarchy/Main.qml ]] && mine="$OMAGEEKO_SLES/../packages/omageeko-sles/sddm/$f"
+    [[ ! -f $up ]] || cmp -s "$up" "$mine" && ok "SDDM $f matches upstream" ||
       bad "SDDM $f differs from upstream: refresh packages/omageeko-sles/sddm/"
   done
 fi

@@ -5,7 +5,7 @@
 
 Name:           omageeko-sles
 Version:        1
-Release:        1.omageeko%{?dist}
+Release:        2.omageeko%{?dist}
 Summary:        System hooks for the userland Omarchy desktop on SLES Immutable
 License:        MIT
 URL:            https://github.com/omacom/omarchy
@@ -13,6 +13,7 @@ Source0:        omarchy.desktop
 Source1:        omarchy-lock-password
 # sddm/: upstream's SDDM theme + greeter config, vendored (see sddm/README)
 BuildArch:      noarch
+BuildRequires:  patch
 Requires:       uwsm
 Requires:       hyprland
 Requires:       quickshell
@@ -37,6 +38,9 @@ started by start-hyprland with /usr/share/sddm/hyprland.lua) and the "omarchy" t
 Installed by sles/layers/03-omarchy when SDDM is the display manager.
 
 %prep
+# Main.qml stays upstream's in sddm/omarchy (verify.sh compares it); omageeko's changes are a patch
+rm -rf theme && cp -a %{_sourcedir}/sddm/omarchy theme
+patch -d theme -p1 --fuzz=0 --no-backup-if-mismatch -i %{_sourcedir}/sddm/Main.qml-fingerprint.patch
 
 %build
 
@@ -46,7 +50,7 @@ install -Dm644 %{SOURCE1} %{buildroot}%{_sysconfdir}/pam.d/omarchy-lock-password
 install -Dm644 %{_sourcedir}/sddm/10-omarchy.conf %{buildroot}%{_sysconfdir}/sddm.conf.d/10-omarchy.conf
 install -Dm644 %{_sourcedir}/sddm/hyprland.lua %{buildroot}%{_datadir}/sddm/hyprland.lua
 install -d %{buildroot}%{_datadir}/sddm/themes/omarchy
-install -m644 %{_sourcedir}/sddm/omarchy/* %{buildroot}%{_datadir}/sddm/themes/omarchy/
+install -m644 theme/* %{buildroot}%{_datadir}/sddm/themes/omarchy/
 
 %files
 %{_datadir}/wayland-sessions/omarchy.desktop

@@ -3,3 +3,5 @@ default/sddm/hyprland.lua (the greeter runs as the sddm user and can't read the 
 sles/layers/03-omarchy/verify.sh compares them with ~/.local/share/omarchy/default/sddm after a bump.
 Exception: omarchy/logo.png is omageeko's own (OMAGEEKO wordmark, regenerated from
 omageeko/packages/omageeko/overlay/share/branding/logo.txt by make-logo.sh); verify.sh doesn't compare it.
+Main.qml-fingerprint.patch: omageeko's fingerprint hint, applied to the vendored Main.qml at build
+time (omageeko-sles.spec), so sddm/omarchy/Main.qml stays byte-identical to upstream.

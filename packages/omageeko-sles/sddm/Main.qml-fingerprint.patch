@@ -1,0 +1,78 @@
+# omageeko: fingerprint login hint on the greeter (shown when /etc/pam.d/sddm has pam_fprintd),
+# PAM messages while it waits for a finger, Qt6 signal-handler syntax for Keys.onPressed.
+# Applied by omageeko-sles.spec to the vendored upstream Main.qml (patch -p1 --fuzz=0).
+--- a/Main.qml
++++ b/Main.qml
+@@ -9,6 +9,13 @@
+ 
+   property string currentUser: userModel.lastUser
+   property bool loginFailed: false
++  // omageeko: fingerprint login. /etc/pam.d/sddm tries the password first and
++  // falls through to pam_fprintd, so Enter on an empty field waits for a finger.
++  // Shown only when that PAM file has pam_fprintd (read with XHR; needs
++  // QML_XHR_ALLOW_FILE_READ=1 from 10-omarchy.conf's GreeterEnvironment).
++  property bool fingerprintEnabled: false
++  property bool fingerprintWaiting: false
++  property string pamMessage: ""
+   property int sessionIndex: {
+     for (var i = 0; i < sessionModel.rowCount(); i++) {
+       var name = (sessionModel.data(sessionModel.index(i, 0), Qt.DisplayRole) || "").toString()
+@@ -21,6 +28,8 @@
+   Connections {
+     target: sddm
+     function onLoginFailed() {
++      root.fingerprintWaiting = false
++      root.pamMessage = ""
+       root.loginFailed = true
+       password.text = ""
+       password.focus = true
+@@ -28,6 +37,9 @@
+     function onLoginSucceeded() {
+       root.loginFailed = false
+     }
++    function onInformationMessage(message) {
++      root.pamMessage = message
++    }
+   }
+ 
+   Column {
+@@ -101,8 +113,9 @@
+ 
+           onTextChanged: root.loginFailed = false
+ 
+-          Keys.onPressed: {
++          Keys.onPressed: function(event) {
+             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
++              root.fingerprintWaiting = root.fingerprintEnabled && password.text === ""
+               sddm.login(root.currentUser, password.text, root.sessionIndex)
+               event.accepted = true
+             }
+@@ -111,7 +124,27 @@
+       }
+     }
+ 
++    Text {
++      visible: root.fingerprintEnabled
++      anchors.horizontalCenter: parent.horizontalCenter
++      font.family: "JetBrainsMono Nerd Font"
++      font.pixelSize: 18
++      color: root.fingerprintWaiting ? "#A8CD76" : "#7f849c"
++      text: "\u{f0237}  " + (root.fingerprintWaiting
++        ? (root.pamMessage !== "" ? root.pamMessage : "Touch the fingerprint sensor")
++        : "Fingerprint: press Enter, then touch the sensor")
++    }
++
+   }
+ 
+-  Component.onCompleted: password.forceActiveFocus()
++  Component.onCompleted: {
++    password.forceActiveFocus()
++    var xhr = new XMLHttpRequest()
++    xhr.onreadystatechange = function() {
++      if (xhr.readyState === XMLHttpRequest.DONE)
++        root.fingerprintEnabled = /^\s*auth\s+\S+\s+pam_fprintd\.so/m.test(xhr.responseText || "")
++    }
++    xhr.open("GET", "file:///etc/pam.d/sddm")
++    xhr.send()
++  }
+ }
