@@ -105,11 +105,26 @@ WantedBy=local-fs.target
 EOF
   local line="UUID=$(var_uuid)  /home  btrfs  subvol=/home,x-systemd.requires=$UNIT  0  0"
   log "Pending snapshot: /home from the /var btrfs, final sync at boot ($UNIT)"
-  tu_run "install -Dm755 $STAGE_DIR/final-sync.sh /etc/omageeko/move-home-final-sync.sh
+  # Not tu_run: with --drop-if-no-change, tukit discards a snapshot that only touched /etc
+  # and merges /etc back into the previous one, but that merge leaves /etc/fstab out
+  # (seen 2026-11-22). Keep this snapshot, and check the fstab the next boot reads.
+  local marker=/var/lib/omageeko/.tu-ok base=()
+  ensure_local_repo
+  sudo rm -f "$marker"
+  reboot_pending && base=(--continue)
+  sudo transactional-update --non-interactive "${base[@]}" run bash -c "set -e
+install -Dm755 $STAGE_DIR/final-sync.sh /etc/omageeko/move-home-final-sync.sh
 install -m644 $STAGE_DIR/$UNIT /etc/systemd/system/$UNIT
 systemctl enable $UNIT
-sed -i -E 's|^(UUID=$(root_uuid)[[:space:]]+/home[[:space:]].*)|# omageeko: /home moved to the /var btrfs (sles/tools/move-home-to-var); was:\n# \1\n$line|' /etc/fstab
-grep -q '^UUID=$(var_uuid)  /home ' /etc/fstab"
+if ! grep -q '^UUID=$(var_uuid)  /home ' /etc/fstab; then
+  sed -i -E 's|^(UUID=$(root_uuid)[[:space:]]+/home[[:space:]].*)|# omageeko: /home moved to the /var btrfs (sles/tools/move-home-to-var); was:\n# \1\n$line|' /etc/fstab
+fi
+grep -q '^UUID=$(var_uuid)  /home ' /etc/fstab
+touch $marker" || true
+  [[ -f $marker ]] || die "transactional-update failed (see /var/log/transactional-update.log)"
+  sudo rm -f "$marker"
+  sudo grep -q "^UUID=$(var_uuid)  /home " "$(target_root)/etc/fstab" ||
+    die "the next boot's fstab ($(target_root)/etc/fstab) still mounts the old /home"
   log "Staged. Reboot to switch; the old $old stays as it is until 'move-home-to-var cleanup'."
 }
 
