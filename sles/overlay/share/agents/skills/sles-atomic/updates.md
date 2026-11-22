@@ -20,6 +20,8 @@ and 03 rebuild what changed; publish the new binaries with `sles/tools/publish-r
 - `/etc` changes made inside a transaction are merged into the running system; `/var` and `/home`
   aren't in root snapshots at all (Flatpak, containers, the local repo live in `/var`).
 - transactional-update's exit status is unreliable; the layers check a marker the transaction writes.
+- A transaction that changes only `/etc` is discarded with `--drop-if-no-change` and its `/etc`
+  merged into the previous snapshot, **except `/etc/fstab`**: keep the snapshot for fstab edits.
 - Logs: `/var/log/transactional-update.log`.
 
 ## Snapshots and rollback

@@ -8,6 +8,10 @@
 #     config and theme come with omageeko-sles-sddm (layer 03). Only when the next
 #     boot has no display manager or already uses SDDM; OMAGEEKO_DM=sddm forces it.
 #   - rebootmgr strategy off (decision D-3: omageeko-update handles updates/reboots)
+#   - /home onto the /var btrfs (sles/tools/move-home-to-var): SLES's default layout keeps
+#     /home on the small root btrfs with the snapshots and gives /var the rest of the disk.
+#     Staged on the first run, while /home is nearly empty; the install's reboot switches
+#     it. OMAGEEKO_MOVE_HOME=0 keeps /home where it is.
 # Everything goes into the pending snapshot shared with layers 01-03; nothing
 # changes when the next boot already matches.
 #
@@ -71,5 +75,8 @@ if (( ${#changes[@]} )); then
 else
   log "System configuration already in place"
 fi
+
+# ---- /home onto the /var btrfs (own snapshot: tukit's /etc merge would drop the fstab edit)
+"$OMAGEEKO_SLES/tools/move-home-to-var" stage --auto
 
 finish_layer sles/layers/00-bootstrap/verify.sh

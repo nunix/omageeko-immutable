@@ -7,7 +7,7 @@
 | `/usr`, `/` | no | read-only snapshot; changes only via transactional-update |
 | `/etc` | yes | persists across snapshots; vendor defaults in `/usr/etc` |
 | `/var` | yes | not in root snapshots: Flatpak, containers, `/var/lib/omageeko` |
-| `/home` | yes | the user's data, mise, `~/.local/share/omarchy` |
+| `/home` | yes | the user's data, mise, `~/.local/share/omarchy`; a `home` subvolume of the `/var` btrfs (also seen as `/var/home`), moved there by layer 00 (`sles/tools/move-home-to-var`) because SLES puts it on the small root btrfs |
 | `/opt`, `/usr/local` | subvolumes | avoid; prefer userland paths |
 
 ## Login and session

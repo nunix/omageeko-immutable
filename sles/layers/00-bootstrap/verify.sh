@@ -24,4 +24,8 @@ for u in pipewire.service wireplumber.service pipewire-pulse.socket; do
   [[ -n $(systemctl --user list-unit-files "$u" --no-legend 2>/dev/null) ]] && ok "user unit $u" || bad "user unit $u missing"
 done
 [[ -f /usr/share/xdg-desktop-portal/portals/gtk.portal ]] && ok "GTK portal" || bad "GTK portal missing"
+if [[ ${OMAGEEKO_MOVE_HOME:-1} != 0 && $(findmnt -no FSTYPE /var) == btrfs && $(findmnt -no UUID /var) != "$(findmnt -no UUID /)" ]]; then
+  [[ $(findmnt -no UUID /home) == "$(findmnt -no UUID /var)" ]] && ok "/home on the /var btrfs ($(df -h --output=avail /home | tail -1 | tr -d ' ') free)" ||
+    bad "/home is still on the root filesystem: sles/tools/move-home-to-var stage, then reboot"
+fi
 exit $fail

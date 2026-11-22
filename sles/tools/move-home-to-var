@@ -13,10 +13,13 @@
 #            final sync from the old @/home before /home is mounted (nothing running yet).
 #            If that sync fails, /home doesn't mount (x-systemd.requires): data stays
 #            consistent, and the previous snapshot boots the old layout.
+#            --auto (layer 00, every install run): skip with a note instead of failing when
+#            it doesn't apply (no separate /var btrfs, too little room, OMAGEEKO_MOVE_HOME=0).
+#            Rerunning is free once the next boot's fstab already has the new /home.
 #   status   where /home lives, and what's staged
 #   cleanup  after the move is verified: empty the old @/home on the root fs (asks first)
 #
-# Usage: sles/tools/move-home-to-var <stage|status|cleanup>   (runs sudo itself)
+# Usage: sles/tools/move-home-to-var <stage [--auto]|status|cleanup>   (runs sudo itself)
 
 source "$(dirname "$(readlink -f "$0")")/../lib/common.sh"
 
@@ -46,18 +49,32 @@ cmd_status() {
   sudo grep -E '[[:space:]]/home[[:space:]]' "$nr/etc/fstab" | sed 's/^/next boot fstab: /'
 }
 
+next_boot_moved() { sudo grep -q "^UUID=$(var_uuid)  /home " "$(target_root)/etc/fstab"; }
+
 cmd_stage() {
-  var_is_separate_btrfs || die "/var isn't a separate btrfs; nothing to move onto"
+  local auto=0
+  [[ ${1:-} == --auto ]] && auto=1
+  # not applicable: fail when asked by hand, a note when run by the installer
+  skip() { (( auto )) && { log "/home stays where it is: $1"; return 0; }; die "$1"; }
+  if (( auto )) && [[ ${OMAGEEKO_MOVE_HOME:-1} == 0 ]]; then
+    log "/home stays on the root filesystem (OMAGEEKO_MOVE_HOME=0)"; return 0
+  fi
+  var_is_separate_btrfs || { skip "/var isn't a separate btrfs; nothing to move onto"; return; }
   if ! home_on_root; then
     log "/home is already off the root filesystem ($(findmnt -no SOURCE /home)); nothing to do"
     return 0
   fi
+  if next_boot_moved; then
+    log "/home move already staged: the next boot mounts it from the /var btrfs"
+    return 0
+  fi
   local old; old=$(old_subvol)
-  [[ -n $old ]] || die "no subvol= for /home in /etc/fstab; refusing to guess"
+  [[ -n $old ]] || { skip "no subvol= for /home in /etc/fstab; refusing to guess"; return; }
   local need avail
   need=$(sudo du -sxb /home | cut -f1)
   avail=$(df -B1 --output=avail /var | tail -1)
-  (( avail > need * 2 )) || die "/var has $(numfmt --to=iec "$avail") free, /home needs $(numfmt --to=iec "$need") (x2)"
+  (( avail > need * 2 )) ||
+    { skip "/var has $(numfmt --to=iec "$avail") free, /home needs $(numfmt --to=iec "$need") (x2)"; return; }
 
   if ! sudo btrfs subvolume show /var/home &>/dev/null; then
     [[ -e /var/home ]] && die "/var/home exists and isn't a subvolume"
@@ -123,7 +140,7 @@ grep -q '^UUID=$(var_uuid)  /home ' /etc/fstab
 touch $marker" || true
   [[ -f $marker ]] || die "transactional-update failed (see /var/log/transactional-update.log)"
   sudo rm -f "$marker"
-  sudo grep -q "^UUID=$(var_uuid)  /home " "$(target_root)/etc/fstab" ||
+  next_boot_moved ||
     die "the next boot's fstab ($(target_root)/etc/fstab) still mounts the old /home"
   log "Staged. Reboot to switch; the old $old stays as it is until 'move-home-to-var cleanup'."
 }
@@ -146,7 +163,7 @@ cmd_cleanup() {
 }
 
 case ${1:-} in
-  stage) cmd_stage ;;
+  stage) cmd_stage "${2:-}" ;;
   status) cmd_status ;;
   cleanup) cmd_cleanup ;;
   *) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 2 ;;
