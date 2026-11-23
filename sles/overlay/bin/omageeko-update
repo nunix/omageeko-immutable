@@ -29,7 +29,14 @@ if (( check )); then
 fi
 
 section "Host: transactional-update up"
-sudo transactional-update --non-interactive up
+# A pending (not yet booted) default snapshot must be continued: a plain 'up' starts from
+# the running snapshot and the new default silently drops the pending one's changes
+# (2026-11-22: it dropped snapshot 18, the greeter fingerprint login and the /home move)
+default=$(sudo snapper --csvout list --columns number,default | awk -F, '$2=="yes"{print $1}')
+active=$(sudo snapper --csvout list --columns number,active | awk -F, '$2=="yes"{print $1}')
+tu_base=()
+[[ -n $default && -n $active && $default != "$active" ]] && tu_base=(--continue)
+sudo transactional-update --non-interactive "${tu_base[@]}" up
 
 if [[ -d $CHECKOUT/sles/layers ]]; then
   for layer in 01b-hyprland 02-build-rpms 03-omarchy; do

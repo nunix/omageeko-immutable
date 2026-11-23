@@ -22,3 +22,30 @@ ddcutil
 # dynamic OTP (CRV1): even `nmcli --ask` needs nm-openvpn-auth-dialog from the applet package.
 NetworkManager-openvpn
 NetworkManager-applet-openvpn
+# Virtual machines (virt-manager on qemu:///session, e.g. a Windows guest). Explicit list instead
+# of the kvm_tools pattern, which pulls in a system libvirt server (kvm_server). host_install
+# skips recommends, so the SPICE console, extra display devices and USB redirection that
+# virt-manager's defaults need are listed here. swtpm + OVMF: Windows 11 needs TPM 2.0 and UEFI.
+# User-mode networking is passt (already on the host for podman).
+libvirt-daemon-qemu
+libvirt-client
+virt-manager
+virt-install
+virt-viewer
+qemu
+qemu-x86
+qemu-img
+qemu-tools
+qemu-ovmf-x86_64
+swtpm
+swtpm-selinux
+qemu-hw-display-virtio-gpu
+qemu-hw-display-virtio-gpu-pci
+qemu-hw-display-virtio-vga
+qemu-hw-display-qxl
+qemu-ui-spice-core
+qemu-ui-opengl
+qemu-chardev-spice
+qemu-audio-spice
+qemu-hw-usb-redirect
+qemu-hw-usb-host
