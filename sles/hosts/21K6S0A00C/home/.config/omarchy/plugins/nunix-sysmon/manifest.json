@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.sysmon",
+  "name": "System Monitor",
+  "version": "1.0.0",
+  "author": "nunix",
+  "description": "Compact resource metrics in the bar, full pane on click",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "System Monitor",
+    "description": "CPU, memory, network, temperature, disk and battery \u2014 one bar label, full pane on click",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

@@ -23,6 +23,11 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
 - `omageeko/monitor-wake-kick`: the G9 drops HDMI-A-1 after deep standby and stays dark;
   `omageeko-monitor-wake-kick.service` (omageeko-hardware, enabled by layer 05) cycles
   DPMS when it reconnects.
+- `omarchy/plugins/nunix-sysmon`: bar resource monitor (Quickshell plugin, bar-widget kind,
+  id `nunix.sysmon`). Reads `/proc` + `/sys` only. Bar label shows CPU/memory by default
+  (per-widget `show*` toggles live inline in the shell.json entry); click opens a pane with
+  sparklines, meters, temperature (k10temp/amdgpu/nvme), disk, battery, a left/middle/right
+  position picker and the bar-icon tiles.
 - `theme` lumon, `terminal` ghostty, `browser` brave.
 
 Host (layer 05, one snapshot): `host.packages` (fingerprint, bolt, fwupd, SOF firmware,

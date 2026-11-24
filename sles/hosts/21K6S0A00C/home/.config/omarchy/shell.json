@@ -27,6 +27,13 @@
       ],
       "right": [
         {
+          "id": "nunix.sysmon",
+          "showTemp": true,
+          "showDisk": false,
+          "showNet": false,
+          "showBatt": false
+        },
+        {
           "id": "omarchy.tray"
         },
         {
