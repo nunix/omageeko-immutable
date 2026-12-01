@@ -22,6 +22,10 @@ the SLES overrides `pkgmap-sles.tsv`, and installs into userland only.
   the first word of the desktop entry's Exec), a hidden alias under Omarchy's desktop id, and the
   flags file exposed with `flatpak override --filesystem=xdg-config/<flags>:ro` (never a symlink
   into `~/.var/app`: bwrap fails). Default browser: the host profile's `browser` file (layer 04).
+- **Box apps that must survive a reinstall** go into the box manifest (layer 06: `sles/hosts/<profile>/distrobox.ini`,
+  `additional_packages`, vendor repos as idempotent `pre_init_hooks`, `/opt` commands as `exported_bins`);
+  layer 06 creates the boxes, installs through `omageeko-box`/`omageeko-twbox`, and starts every box at
+  login (`omageeko-box@<name>.service`). A plain `omageeko-box install` is lost with the box.
 - Remove what `omarchy pkg add` installed with `omarchy pkg drop` (it never touches the host).
 - Need a host package durably? Add it to the right layer's list in the checkout, run that layer,
   tell the user a reboot activates it. Don't run `transactional-update pkg install` ad hoc.

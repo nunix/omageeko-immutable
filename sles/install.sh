@@ -286,6 +286,7 @@ phase_user() {
   run_step 03-omarchy.user "$L/03-omarchy/install.sh" --phase user
   run_step 04-session "$L/04-session/install.sh"
   run_step 05-hardware.user "$L/05-hardware/install.sh" --phase user
+  run_step 06-distrobox "$L/06-distrobox/install.sh"
   # Safety net: default SELinux labels for everything the user phase wrote
   # (the user phase may run from a system unit, whose /tmp files get other labels)
   log "Restoring SELinux labels under $HOME"

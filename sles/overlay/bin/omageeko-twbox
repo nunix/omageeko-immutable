@@ -27,8 +27,10 @@ box_exists() {
   podman container exists "$BOX" 2>/dev/null
 }
 
+# stdin from /dev/null: distrobox enter reads it, and the export loops feed their
+# file lists on stdin (it swallowed all but the first command of a package)
 in_box() {
-  distrobox enter --name "$BOX" -- "$@"
+  distrobox enter --name "$BOX" -- "$@" </dev/null
 }
 
 ensure() {

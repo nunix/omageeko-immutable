@@ -1,0 +1,21 @@
+# omageeko-immutable layer 06: start the %i distrobox at login, so the first
+# exported command or launcher doesn't wait for the container (and, after an
+# image update, for distrobox's init).
+# DefaultDependencies=no: otherwise default.target waits for this unit, and
+# user@.service (and with it the login) waits for default.target.
+[Unit]
+Description=Start the %i distrobox
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# enter, not podman start: it returns once distrobox's init is done
+ExecStart=/usr/bin/distrobox enter --name %i -- true
+ExecStop=/usr/bin/podman stop --time 10 %i
+TimeoutStartSec=20min
+
+[Install]
+WantedBy=default.target
