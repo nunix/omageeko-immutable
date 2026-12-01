@@ -1,0 +1,260 @@
+#!/bin/bash
+#
+# Helper for the nunix.meet bar widget.
+#
+# Opens Google Meet as a web app in the default (Chromium-family) browser, so
+# the browser's own Google session is used: no OAuth client, no tokens stored.
+# The meeting code is read from the app window's title ("Meet - abc-defg-hij"),
+# copied to the clipboard as a full link, and recorded in a small history.
+#
+#   meet new [position]           start a new meeting, copy its link
+#   meet open <code> [position]   rejoin a meeting, copy its link
+#   meet copy <code>              copy a meeting link
+#   meet fav <code>               toggle favorite (max 3)
+#   meet forget <code>            drop a meeting from history
+#   meet position <mode>          re-place open Meet windows (tiled|float|corner)
+#   meet login                    open Google sign-in in the default browser
+#
+# State: ${XDG_STATE_HOME:-~/.local/state}/nunix-meet/sessions.json
+
+set -uo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/nunix-meet"
+STORE="$STATE_DIR/sessions.json"
+LOCK="$STATE_DIR/lock"
+CODE_RE='^[a-z]{3}-[a-z]{4}-[a-z]{3}$'
+MAX_FAVORITES=3
+MAX_RECENT=10
+GLYPH="󰕧"
+LOGIN_URL="https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmeet.google.com%2F"
+
+mkdir -p "$STATE_DIR"
+[[ -s $STORE ]] || echo '{"status":"idle","message":"","sessions":[]}' >"$STORE"
+
+notify() {
+  if command -v omarchy-notification-send >/dev/null; then
+    omarchy-notification-send -g "$GLYPH" "$@" >/dev/null 2>&1 || true
+  else
+    notify-send "$@" >/dev/null 2>&1 || true
+  fi
+}
+
+hypr_dispatch() {
+  local lua="$1"
+  shift
+  hyprctl dispatch "$lua" >/dev/null 2>&1 || hyprctl dispatch "$@" >/dev/null 2>&1
+}
+
+# Run a jq filter against the store under a lock, atomically.
+store_update() {
+  (
+    flock -w 5 9 || exit 1
+    local tmp
+    tmp=$(mktemp "$STATE_DIR/.sessions.XXXXXX")
+    if jq "$@" "$STORE" >"$tmp" 2>/dev/null; then
+      mv -f "$tmp" "$STORE"
+    else
+      rm -f "$tmp"
+      exit 1
+    fi
+  ) 9>"$LOCK"
+}
+
+set_status() {
+  store_update --arg s "$1" --arg m "${2:-}" '.status = $s | .message = $m'
+}
+
+valid_code() { [[ ${1:-} =~ $CODE_RE ]]; }
+
+record() {
+  local code=$1 now
+  now=$(date +%s)
+  store_update --arg c "$code" --argjson now "$now" --argjson max "$MAX_RECENT" '
+    .sessions = (
+      (if any(.sessions[]; .code == $c)
+       then .sessions | map(if .code == $c then .lastUsed = $now else . end)
+       else .sessions + [{code: $c, created: $now, lastUsed: $now, favorite: false}] end)
+      | sort_by(-.lastUsed)
+      | (map(select(.favorite)) + (map(select(.favorite | not)) | .[:$max]))
+    )
+    | .status = "ok" | .message = $c'
+}
+
+copy_link() {
+  printf 'https://meet.google.com/%s' "$1" | wl-copy
+}
+
+# Geometry of the monitor a window sits on, in logical pixels: x y w h
+monitor_geometry() {
+  local monitor_id=$1
+  hyprctl monitors -j | jq -r --argjson id "$monitor_id" '
+    first(.[] | select(.id == $id)) as $m
+    | (($m.transform // 0) % 2 == 1) as $rot
+    | [$m.x, $m.y,
+       (((if $rot then $m.height else $m.width end) / $m.scale) | floor),
+       (((if $rot then $m.width else $m.height end) / $m.scale) | floor),
+       ($m.reserved[1] // 0)]
+    | @tsv'
+}
+
+place_window() {
+  local address=$1 mode=${2:-tiled} client floating monitor_id
+  local window="address:$address"
+  client=$(hyprctl clients -j | jq -c --arg a "$address" 'first(.[] | select(.address == $a)) // empty')
+  [[ -n $client ]] || return 0
+  floating=$(jq -r '.floating' <<<"$client")
+  monitor_id=$(jq -r '.monitor' <<<"$client")
+  read -r mx my mw mh top < <(monitor_geometry "$monitor_id")
+
+  case $mode in
+  tiled)
+    if [[ $(jq -r '.pinned' <<<"$client") == true ]]; then
+      hypr_dispatch "hl.dsp.window.pin({ window = \"$window\" })" pin "$window"
+    fi
+    if [[ $floating == true ]]; then
+      hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"off\" })" settiled "$window"
+    fi
+    ;;
+  float)
+    local w=$((mw * 7 / 10)) h=$((mh * 7 / 10))
+    if [[ $(jq -r '.pinned' <<<"$client") == true ]]; then
+      hypr_dispatch "hl.dsp.window.pin({ window = \"$window\" })" pin "$window"
+    fi
+    hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"on\" })" setfloating "$window"
+    hypr_dispatch "hl.dsp.window.resize({ window = \"$window\", x = $w, y = $h })" resizewindowpixel "exact $w $h,$window"
+    hypr_dispatch "hl.dsp.window.center({ window = \"$window\" })" centerwindow "$window"
+    ;;
+  corner)
+    local margin=24 w=$((mw * 28 / 100)) h
+    h=$((w * 10 / 16))
+    local x=$((mx + mw - w - margin)) y=$((my + top + margin))
+    hypr_dispatch "hl.dsp.window.float({ window = \"$window\", action = \"on\" })" setfloating "$window"
+    hypr_dispatch "hl.dsp.window.resize({ window = \"$window\", x = $w, y = $h })" resizewindowpixel "exact $w $h,$window"
+    hypr_dispatch "hl.dsp.window.move({ window = \"$window\", x = $x, y = $y })" movewindowpixel "exact $x $y,$window"
+    if [[ $(hyprctl clients -j | jq -r --arg a "$address" 'first(.[] | select(.address == $a)) | .pinned') != true ]]; then
+      hypr_dispatch "hl.dsp.window.pin({ window = \"$window\" })" pin "$window"
+    fi
+    ;;
+  esac
+}
+
+meet_windows() {
+  hyprctl clients -j | jq -r '.[] | select(.class | test("meet\\.google\\.com")) | .address'
+}
+
+# Open a Meet URL as a web app, wait for its window and its meeting code.
+# Prints the code on success.
+launch_and_capture() {
+  local url=$1 mode=$2 before address="" title code="" placed=0
+  before=$(meet_windows | sort)
+
+  omarchy-launch-webapp "$url" >/dev/null 2>&1 &
+  disown
+
+  for _ in $(seq 1 90); do
+    sleep 0.33
+    if [[ -z $address ]]; then
+      address=$(comm -13 <(echo "$before") <(meet_windows | sort) | head -1)
+      [[ -n $address ]] || continue
+    fi
+    if ((placed == 0)); then
+      place_window "$address" "$mode"
+      placed=1
+    fi
+    title=$(hyprctl clients -j | jq -r --arg a "$address" 'first(.[] | select(.address == $a)) | .title // empty')
+    [[ -n $title ]] || { echo "closed"; return 1; }
+    code=$(grep -oE '[a-z]{3}-[a-z]{4}-[a-z]{3}' <<<"$title" | head -1)
+    if [[ -n $code ]]; then
+      echo "$code"
+      return 0
+    fi
+    # Signed out: Meet bounces to Google sign-in or the Workspace landing page.
+    if grep -qiE 'sign in|google accounts|workspace|choose an account' <<<"$title"; then
+      echo "login"
+      return 1
+    fi
+  done
+  echo "timeout"
+  return 1
+}
+
+start() {
+  local url=$1 mode=$2 result
+  set_status "starting" ""
+  if result=$(launch_and_capture "$url" "$mode"); then
+    copy_link "$result"
+    record "$result"
+    notify "Meet link copied" "meet.google.com/$result"
+  else
+    case $result in
+    login)
+      set_status "login" ""
+      notify -u critical "Sign in to Google" "Meet needs your Google account in the browser. Right-click the Meet icon → Sign in."
+      ;;
+    closed) set_status "idle" "" ;;
+    *)
+      set_status "error" "No meeting code"
+      notify -u critical "No meeting code found" "Meet didn't show a meeting code. If you're signed out, right-click the Meet icon → Sign in."
+      ;;
+    esac
+    return 1
+  fi
+}
+
+cmd=${1:-}
+shift || true
+
+case $cmd in
+new)
+  start "https://meet.google.com/new" "${1:-tiled}"
+  ;;
+open)
+  valid_code "${1:-}" || { echo "invalid meeting code" >&2; exit 2; }
+  code=$1
+  # An already open window for this meeting: focus it instead of a second one.
+  existing=$(hyprctl clients -j | jq -r --arg c "$code" 'first(.[] | select((.class | test("meet\\.google\\.com")) and (.title | contains($c)))) | .address // empty')
+  copy_link "$code"
+  record "$code"
+  if [[ -n $existing ]]; then
+    hypr_dispatch "hl.dsp.focus({ window = \"address:$existing\" })" focuswindow "address:$existing"
+    notify "Meet link copied" "meet.google.com/$code"
+  else
+    start "https://meet.google.com/$code" "${2:-tiled}"
+  fi
+  ;;
+copy)
+  valid_code "${1:-}" || { echo "invalid meeting code" >&2; exit 2; }
+  copy_link "$1"
+  notify "Meet link copied" "meet.google.com/$1"
+  ;;
+fav)
+  valid_code "${1:-}" || { echo "invalid meeting code" >&2; exit 2; }
+  is_fav=$(jq -r --arg c "$1" 'first(.sessions[] | select(.code == $c)) | .favorite // false' "$STORE")
+  count=$(jq '[.sessions[] | select(.favorite)] | length' "$STORE")
+  if [[ $is_fav != true ]] && ((count >= MAX_FAVORITES)); then
+    notify "Favorites are full" "Unstar one of your $MAX_FAVORITES favorites first."
+    exit 1
+  fi
+  store_update --arg c "$1" '.sessions |= map(if .code == $c then .favorite = (.favorite | not) else . end)'
+  ;;
+forget)
+  valid_code "${1:-}" || { echo "invalid meeting code" >&2; exit 2; }
+  store_update --arg c "$1" '.sessions |= map(select(.code != $c))'
+  ;;
+position)
+  mode=${1:-tiled}
+  [[ $mode =~ ^(tiled|float|corner)$ ]] || { echo "unknown position: $mode" >&2; exit 2; }
+  for address in $(meet_windows); do
+    place_window "$address" "$mode"
+  done
+  ;;
+login)
+  set_status "idle" ""
+  omarchy-launch-browser "$LOGIN_URL" >/dev/null 2>&1 &
+  disown
+  ;;
+*)
+  sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'
+  exit 2
+  ;;
+esac

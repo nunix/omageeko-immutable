@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.meet",
+  "name": "Google Meet",
+  "version": "0.1.0",
+  "author": "nunix",
+  "description": "Start a Google Meet with one click and get the link on your clipboard; favorites and recent meetings on right click",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Google Meet",
+    "description": "Left click: new meeting, link copied. Right click: window position, favorites, recent meetings, sign in.",
+    "category": "Communication",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "position": "tiled",
+      "recentCount": 5
+    },
+    "schema": [
+      {
+        "key": "recentCount",
+        "type": "integer",
+        "label": "Recent meetings shown",
+        "min": 3,
+        "max": 5,
+        "step": 1,
+        "defaultValue": 5
+      }
+    ]
+  }
+}

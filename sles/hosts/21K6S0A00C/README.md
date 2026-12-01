@@ -28,6 +28,11 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   (per-widget `show*` toggles live inline in the shell.json entry); click opens a pane with
   sparklines, meters, temperature (k10temp/amdgpu/nvme), disk, battery, a left/middle/right
   position picker and the bar-icon tiles.
+- `omarchy/plugins/nunix-meet`: Google Meet bar widget (id `nunix.meet`). Left click opens
+  `meet.google.com/new` as a Brave web app, reads the meeting code from the window title and
+  copies the link (browser's Google session, no OAuth). Right click: window position
+  (tiled/floating/corner), up to 3 favorites, last 3-5 meetings (`recentCount`), Google
+  sign-in. History in `~/.local/state/nunix-meet/sessions.json`.
 - `theme` lumon, `terminal` ghostty, `browser` brave.
 
 Host (layer 05, one snapshot): `host.packages` (fingerprint, bolt, fwupd, SOF firmware,
