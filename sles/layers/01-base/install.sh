@@ -8,6 +8,7 @@
 
 source "$(dirname "$(readlink -f "$0")")/../../lib/common.sh"
 source "$OMAGEEKO_SLES/lib/userland.sh"
+source "$(dirname "$(readlink -f "$0")")/kit-install.sh"
 
 LAYER_DIR="$OMAGEEKO_SLES/layers/01-base"
 list() { grep -vE '^[[:space:]]*(#|$)' "$1"; }
@@ -66,6 +67,9 @@ install -Dm644 "$LAYER_DIR/mise-tools.toml" "$HOME/.config/mise/conf.d/omageeko-
 log "mise: installing the base CLI set"
 "$HOME/.local/bin/mise" install --yes >/dev/null
 "$HOME/.local/bin/mise" reshim
+# kit: the tool is declared in mise-tools.toml above; this adds the wrapper, the vendored
+# extensions and the preferred-model list (see kit-install.sh for why they live here).
+install_kit
 
 # ---- fonts and themes (userland)
 mapfile -t data < <(list "$LAYER_DIR/user-data.packages")

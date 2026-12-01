@@ -81,6 +81,8 @@ set up by `bootstrap.sh` (asks once) if missing.
 | Seeded run rebuilds Ghostty or other packages | `build_lock` cascade: an earlier entry changed | order locks so rarely-changing entries come first; check `.stamps` vs `entry_stamp` |
 | `transactional-update command failed`, no snapshot kept | the command inside the transaction failed | `/var/log/transactional-update.log` |
 | Preflight: Package Hub not registered | add-on skipped in the installer | `sudo SUSEConnect -p PackageHub/16.1/x86_64` (install.sh does it with `--yes`) |
+| `kit` is 0.107, or the three extensions are missing | `/usr/bin/kit` from the SLES RPM (or an old OBS build) wins over mise | layer 01 user (`install_kit`) + `host.remove` drops the RPM; by hand: `sudo transactional-update pkg rm kit`, then `mise install github:mark3labs/kit`, `~/.local/share/mise/shims` is ahead of `/usr/bin` |
+| `/preferred` says "No preferred models" | `options:` in `~/.kit.yml` does not reach extension options on 0.141+; the list reaches kit only through the wrapper | rerun layer 01 user: `kit-install.sh` derives `~/.config/kit/preferred-models` from `~/.kit.yml` customModels and the mise wrapper exports it |
 | Builder: no SCC repos in the container | registration missing / secrets stale | `SUSEConnect -s`; `refresh_scc_secrets` reruns on every layer |
 | Verify failed at the end | see the FAIL lines | fix, then rerun `sles/install.sh`: step marks were cleared, layers are idempotent |
 | "Failed to start omageeko-sles-resume.service" (timeout) after "All layers verified", text console | daemon-reload after removing the running unit's file (run 7, fixed) | `sudo systemctl start display-manager`; the install itself is complete |

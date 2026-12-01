@@ -20,3 +20,17 @@ tree-sitter = "latest"
 yt-dlp = "latest"
 # Omarchy autostarts `herdr server` (terminal workspace server; native on TW, layer 06)
 herdr = "latest"
+# kit, the AI coding agent harness (mark3labs/kit). Userland on purpose: it is a pure
+# user CLI (no kernel/PAM/udev/greeter), and SLES 16.1's own package lags far behind
+# (0.107.0: no extension API for MCP or tool renderers). The OBS package
+# home:mge1512:meteora/kit ships 0.141+ for 16.1, but as a root RPM: every bump is a
+# snapshot plus reboot (and `opi` can only do exactly that). mise installs the same
+# upstream release into ~/.local/share/mise. Pinned on purpose: `mise up`/`mise upgrade`
+# leave a pinned version alone, so a bump is an edit here plus a layer 01 user rerun —
+# kit's extension API moves, and 0.107 -> 0.141 is what the vendored extensions need.
+"github:mark3labs/kit" = "0.145.0"
+
+# The wrapper hands kit the Helmcode key from ~/helmcode.apikey (only kit sees it,
+# unlike the old ~/.local/bin/kit which did the same by hand). Deployed by this layer.
+[wrappers.kit]
+command = "{{env.HOME}}/.local/libexec/omageeko-sles/kit"

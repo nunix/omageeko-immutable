@@ -8,7 +8,7 @@ the SLES overrides `pkgmap-sles.tsv`, and installs into userland only.
 | # | Where | For | How |
 |---|---|---|---|
 | 1 | **Already on the host** (the layers) | the desktop stack, drivers, daemons | nothing: `rpm -q <pkg>`; `pkgmap-sles.tsv` marks what the layers provide (`@cmd:`) |
-| 2 | **mise** | CLI tools, language runtimes, agent CLIs (claude, codex, gh…) | `mise use -g <tool>`; Omarchy's own list is `~/.config/mise/conf.d/omarchy-tools.toml` (lazy installs) |
+| 2 | **mise** | CLI tools, language runtimes, agent CLIs (claude, codex, gh…, kit) | `mise use -g <tool>`; Omarchy's own list is `~/.config/mise/conf.d/omarchy-tools.toml` (lazy installs) |
 | 3 | **Flathub `--user`** | GUI apps | `flatpak install --user flathub <app-id>`; browsers also need Omarchy's command + desktop id (see below) |
 | 4 | **Tumbleweed box** (`omageeko-tw`) | anything packaged for openSUSE, incl. vendor repos (Chrome, VS Code, 1Password…) | `omageeko-twbox install <tw-name>`; exports launchers and commands the host lacks |
 | 5 | **Arch box** | Omarchy's Arch-only builds | `omageeko-box install <pkg>` |
@@ -25,3 +25,9 @@ the SLES overrides `pkgmap-sles.tsv`, and installs into userland only.
 - Remove what `omarchy pkg add` installed with `omarchy pkg drop` (it never touches the host).
 - Need a host package durably? Add it to the right layer's list in the checkout, run that layer,
   tell the user a reboot activates it. Don't run `transactional-update pkg install` ad hoc.
+- **`opi` is not the way in.** It only knows `sudo zypper in`, i.e. a root snapshot and reboot for
+  every package, and its OBS search picks home projects by name. A CLI tool from OBS is an RPM for
+  the mutable Tumbleweed box (`omageeko-twbox`), which is also where `opi` belongs; on the host it
+  would be a snapshot per update. Only a package that needs the kernel/PAM/udev/greeter belongs in
+  a layer. Example: kit lives in mise (`github:mark3labs/kit`), not as the OBS `kit` RPM, even
+  though OBS publishes one for 16.1.

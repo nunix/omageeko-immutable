@@ -10,7 +10,7 @@ sles/layers/NN-*/      install.sh (idempotent, --phase system|user), verify.sh, 
                        00 bootstrap · 01 base · 01b Hyprland · 02 built RPMs · 03 Omarchy · 04 session · 05 hardware
 sles/hosts/<profile>/  per-machine files (see hardware.md)
 sles/overlay/          SLES replacements (bin/), data (share/), patches/ (tree-*, config-*, fuzz 0)
-sles/tools/            probe, sync-guest, seed-repo, publish-repo, greeter-check
+sles/tools/            probe, sync-guest, seed-repo, publish-repo, greeter-check, kit-extensions
 sles/PLAN-install.md   plan, decisions, results of every run (§9)
 packages/              specs only the immutable target builds (ghostty, folio, omageeko-sles)
 omageeko/              submodule: the main omageeko repo (shared specs, upstream.lock, packages.map)

@@ -12,6 +12,28 @@ done < <(grep -vE '^[[:space:]]*(#|$)' "$LAYER_DIR/host.packages")
 for t in bat btop eza fd fzf rg zoxide starship fastfetch lazygit gum tldr nvim tree-sitter yt-dlp herdr; do
   [[ -x $HOME/.local/share/mise/shims/$t ]] && ok "mise shim: $t" || bad "mise shim missing: $t"
 done
+# kit: userland install + wrapper + the three extensions the OBS package would have put in
+# /usr/share/kit/extensions (see kit-install.sh). The shim only means "declared"; the
+# version check proves it resolves through the wrapper to a real binary. Absolute mise path:
+# verify may run before the interactive PATH is sourced.
+if [[ -x $HOME/.local/share/mise/shims/kit ]]; then
+  v=$(PATH="$HOME/.local/bin:$PATH" "$HOME/.local/bin/mise" exec -- kit --version 2>/dev/null | awk '{print $3}')
+  [[ -n $v ]] && ok "kit $v (mise, userland)" || bad "kit does not start through its mise wrapper"
+else
+  bad "kit not installed by mise (mise install github:mark3labs/kit)"
+fi
+[[ -x $HOME/.local/libexec/omageeko-sles/kit ]] && ok "kit wrapper" || bad "kit wrapper missing: ~/.local/libexec/omageeko-sles/kit"
+for e in mcp-table preferred-models presentation; do
+  [[ -f $HOME/.config/kit/extensions/$e.go ]] && ok "kit extension: $e" || bad "kit extension missing: $e.go"
+done
+if [[ -f $HOME/.kit.yml && -x $HOME/.local/libexec/omageeko-sles/kit-preferred-models ]]; then
+  # The helper is the single implementation; a mismatch means the cache went stale
+  want=$("$HOME/.local/libexec/omageeko-sles/kit-preferred-models") && \
+    got=$(tr -d '\n' < "$HOME/.config/kit/preferred-models" 2>/dev/null)
+  if [[ -n $want ]]; then
+    [[ $got == "$want" ]] && ok "kit /preferred: $want" || bad "kit /preferred is '${got:-empty}', ~/.kit.yml customModels want '$want' (the wrapper refreshes it when ~/.kit.yml is newer)"
+  fi
+fi
 fams=$(fc-list : family)
 for f in "Symbols Nerd Font" "Font Awesome"; do grep -qi "$f" <<<"$fams" && ok "font: $f" || bad "font missing: $f"; done
 while read -r p; do

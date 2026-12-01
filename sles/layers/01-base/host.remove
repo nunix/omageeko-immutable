@@ -4,3 +4,9 @@
 # Omarchy's terminal launcher and screensaver use; ~/.local/bin gets v0.14.4.
 # (~/.local/bin comes after /usr/bin on PATH, so the host copy would shadow it.)
 xdg-terminal-exec
+# kit: SLES 16.1 ships 0.107.0, which predates the extension API the vendored extensions
+# need (OnMCPToolsReady, RegisterToolRenderer). mise's build lives in ~/.local/share/mise
+# and its shims come first on PATH, so this is not urgent, but two copies invite `kit`
+# from a unit with a minimal PATH to be the old one. Also drops a kit installed from the
+# OBS repo (`opi kit`), which comes with kit-bash-completion.
+kit

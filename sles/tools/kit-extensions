@@ -1,0 +1,97 @@
+#!/bin/bash
+# Refresh sles/layers/01-base/kit-extensions/ from the OBS source package
+# home:mge1512:meteora/kit (public API, no login). Run from anywhere:
+#
+#   sles/tools/kit-extensions [version]
+#
+# Without an argument it uses the version OBS publishes in source (the newest
+# kit-<version>.tar.gz), because the vendored files come from there. Set the same version
+# in sles/layers/01-base/mise-tools.toml: the extensions use kit's API, so they match the
+# binary that runs them.
+#
+# It downloads kit-<version>.tar.gz and kit-presentation-enable-status-bar.diff, takes
+# examples/extensions/{mcp-table,preferred-models}.go, applies the diff to presentation.go,
+# checks the result against the binary RPM in the 16.1 repo, and writes the files next to
+# kit-install.sh. Then rerun sles/layers/01-base/install.sh --phase user.
+#
+# Needs: curl, tar, patch. The RPM check needs rpm2cpio + cpio and is skipped without them.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+DEST="$ROOT/sles/layers/01-base/kit-extensions"
+API=https://api.opensuse.org/public/source/home:mge1512:meteora/kit
+DL=https://download.opensuse.org/repositories/home:/mge1512:/meteora/16.1
+
+obs_versions() {
+  curl -fsSL "$API" | grep -oE 'kit-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz' |
+    sed -E 's/^kit-(.*)\.tar\.gz$/\1/' | sort -V
+}
+
+version=${1:-}
+if [[ -z $version ]]; then
+  version=$(obs_versions | tail -n1)
+  [[ -n $version ]] || { echo "kit-extensions: cannot list $API" >&2; exit 1; }
+fi
+
+pinned=$(sed -n 's/^"github:mark3labs\/kit"[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+  "$ROOT/sles/layers/01-base/mise-tools.toml")
+echo "kit $version (pinned: ${pinned:-none})"
+[[ -z $pinned || $pinned == "$version" ]] ||
+  echo "  note: the pin differs; set \"github:mark3labs/kit\" = \"$version\" in mise-tools.toml"
+if ! curl -fsSL -o /dev/null "$API/kit-$version.tar.gz"; then
+  echo "kit-extensions: OBS has no source for $version; available: $(obs_versions | tr '\n' ' ')" >&2
+  exit 1
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+curl -fsSL -o "$tmp/src.tar.gz" "$API/kit-$version.tar.gz"
+curl -fsSL -o "$tmp/presentation.diff" "$API/kit-presentation-enable-status-bar.diff" ||
+  { echo "kit-extensions: no kit-presentation-enable-status-bar.diff for $version" >&2; exit 1; }
+
+mkdir -p "$tmp/tree"
+tar -xzf "$tmp/src.tar.gz" -C "$tmp/tree"
+ex="$tmp/tree/kit-$version/examples/extensions"
+for f in mcp-table.go preferred-models.go presentation.go; do
+  [[ -f $ex/$f ]] || { echo "kit-extensions: $f not in kit-$version.tar.gz" >&2; exit 1; }
+done
+
+cp "$ex/mcp-table.go" "$ex/preferred-models.go" "$tmp/"
+# The diff is against the tree root (a/examples/extensions/...): apply it in place, then
+# take the patched file from there.
+(cd "$tmp/tree/kit-$version" && patch -p1 --fuzz=0 --no-backup-if-mismatch < "$tmp/presentation.diff")
+if grep -q 'HideStatusBar' "$ex/presentation.go"; then
+  echo "kit-extensions: the diff did not remove HideStatusBar from presentation.go" >&2
+  exit 1
+fi
+cp "$ex/presentation.go" "$tmp/presentation.obs.go"
+
+# Prove the OBS binary ships exactly these bytes (the spec's %install takes the files from
+# this same tarball; a mismatch means the spec patched something else).
+if command -v rpm2cpio >/dev/null && command -v cpio >/dev/null; then
+  rpm=$(curl -fsSL "$DL/x86_64/" | grep -oE "kit-$version-bp161[^\"]*\.x86_64\.rpm" | head -n1)
+  if [[ -n $rpm ]]; then
+    echo "  checking against $rpm"
+    curl -fsSL -o "$tmp/$rpm" "$DL/x86_64/$rpm"
+    (cd "$tmp" && rpm2cpio "$rpm" | cpio -idm --quiet './usr/share/kit/extensions/*.go' 2>/dev/null || true)
+    for f in mcp-table preferred-models presentation; do
+      got="$tmp/usr/share/kit/extensions/$f.go"
+      [[ -f $got ]] || continue
+      src="$tmp/$f.go"
+      [[ $f == presentation ]] && src="$tmp/presentation.obs.go"
+      cmp -s "$src" "$got" ||
+        { echo "kit-extensions: $f.go differs from the OBS RPM; inspect before shipping" >&2; exit 1; }
+    done
+  else
+    echo "  no kit-$version binary RPM in the 16.1 repo yet; skipping the RPM check"
+  fi
+fi
+
+mkdir -p "$DEST"
+install -m644 "$tmp/mcp-table.go" "$DEST/mcp-table.go"
+install -m644 "$tmp/preferred-models.go" "$DEST/preferred-models.go"
+install -m644 "$tmp/presentation.obs.go" "$DEST/presentation.go"
+echo "  updated $DEST:"
+(cd "$DEST" && sha256sum ./*.go | sed 's/^/    /')
+echo "Next: sles/layers/01-base/install.sh --phase user"

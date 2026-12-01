@@ -57,3 +57,40 @@ install through `omarchy pkg add` into the Tumbleweed box.
 `--phase system` = `host.packages` + `host.remove` (snapshot); `--phase user` = xdg-terminal-exec,
 mise, fonts, Flathub Chromium. The user part needs `flatpak` on the host: on a minimal install it
 comes from layer 00, so it runs after the reboot (`sles/install.sh` orders it).
+
+## 2026-11-23: kit in userland (`kit-install.sh`)
+- kit (mark3labs/kit) moved from a host RPM to mise: `github:mark3labs/kit`, pinned in
+  `mise-tools.toml` (0.145.0). SLES 16.1's own `kit` is 0.107.0 and predates the extension API the
+  tool needs; the OBS package (`home:mge1512:meteora/kit`, 0.141.0 for 16.1) has it, but as a root
+  RPM it costs a snapshot + reboot per bump, and `opi` can only do exactly that. mise installs the
+  same upstream release under `~/.local/share/mise`; a bump is an edit of the pin in
+  `mise-tools.toml` plus a layer 01 user rerun (`mise up`/`mise upgrade` leave a pinned version
+  alone, so `omageeko-update` will not change kit behind the user's back).
+  A pre-0.141 host RPM still sits at `/usr/bin/kit` (SLES 0.107.0, or an OBS build from
+  `opi kit`); `host.remove` drops it at the next layer 01 system run. Not urgent: mise's shims
+  and command-wrappers come before `/usr/bin` on PATH.
+  The earlier hand-written `~/.local/bin/kit` wrapper is gone; the mise wrapper replaces it.
+- `kit-install.sh` deploys what the OBS `%install` would have put in `/usr/share/kit/extensions`:
+  `mcp-table.go`, `preferred-models.go`, `presentation.go` (vendored byte-for-byte from the OBS
+  source package 0.141.0 in `kit-extensions/`; `presentation.go` includes the colleague's
+  `kit-presentation-enable-status-bar.diff`, which keeps the status bar). Flat files, not
+  subdirectories: kit loads `*.go` and `<dir>/main.go`. The three files are unchanged between
+  0.141 and 0.145 (checked), so the 0.141-vendored sources run on the pinned 0.145 binary;
+  `sles/tools/kit-extensions` refreshes them and proves the result matches the OBS RPM.
+- The mise wrapper (`~/.local/libexec/omageeko-sles/kit`, `[wrappers.kit]` with
+  `{{env.HOME}}` — mise does not expand `~`/`$HOME` there) reads the Helmcode key per launch, so
+  it never sits in a shell environment. It also exports `KIT_OPT_PREFERRED_MODELS` from
+  `~/.config/kit/preferred-models`, because `options:` in `~/.kit.yml` does not reach extension
+  options on 0.141–0.145 (verified: env and an explicit `--config` do, the default config path
+  does not). The list is derived from `~/.kit.yml` `customModels` (awk, no yaml dependency).
+- `pkgmap-sles.tsv` gains `kit @cmd:kit`, so `omarchy pkg add kit` (or any Omarchy menu that maps
+  an Arch name) counts the mise install as present instead of trying the Tumbleweed box.
+- `SetUIVisibility` is last-writer-wins, not merged (verified): extensions load in directory
+  order (`mcp-table`, `preferred-models`, `presentation`, `status-footer`) and each
+  `SetUIVisibility` replaces all flags. `status-footer.go` runs last and sets `HideStatusBar`,
+  so it always wins there; the colleague's patch matters only if `status-footer` is disabled.
+  `mcp-table`'s `HideMCPStartupMessages` survives only because `presentation` sets it too.
+- Refreshing the vendored files: `sles/tools/kit-extensions [version]` (default: the newest
+  source version OBS publishes) downloads the source tarball plus the diff, applies it, checks
+  the bytes against the 16.1 binary RPM, and rewrites `kit-extensions/`. Then set the pin in
+  `mise-tools.toml` and rerun layer 01 user.

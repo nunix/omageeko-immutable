@@ -17,7 +17,7 @@ look and behaviour and changing only what the base OS forces.
 | Repo | github.com/nunix/omageeko | github.com/nunix/omageeko-immutable (omageeko as the `omageeko/` submodule) |
 | Omarchy itself | RPMs in system paths (`/usr/share/omarchy`) | userland tree `~/.local/share/omarchy`, built from the same RPMs |
 | Host changes | zypper, snapper pairs | `transactional-update` only, one snapshot per run, active after reboot |
-| Apps | Tumbleweed repos, vendor repos, Flathub, Arch box | userland first: mise, Flathub `--user`, Tumbleweed box, Arch box, podman |
+| Apps | Tumbleweed repos, vendor repos, Flathub, Arch box | userland first: mise (CLIs incl. kit), Flathub `--user`, Tumbleweed box, Arch box, podman |
 | Agent skill | `omageeko` | `sles-atomic` (wins), `omageeko` as background |
 
 Both pin upstream in `omageeko/upstream.lock` (an Omarchy release, e.g. v4.5.0) and rebuild
