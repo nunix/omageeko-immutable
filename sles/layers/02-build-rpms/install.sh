@@ -12,7 +12,7 @@
 source "$(dirname "$(readlink -f "$0")")/../../lib/common.sh"
 
 LAYER_DIR="$OMAGEEKO_SLES/layers/02-build-rpms"
-INSTALL=(quickshell owe owe-lockfeed omarchy-hyprland-titlebars hyprland-preview-share-picker ttfx folio)
+INSTALL=(quickshell owe owe-lockfeed omarchy-hyprland-titlebars hyprland-preview-share-picker ttfx folio omasnap)
 
 parse_phase "$@"
 [[ $PHASE == user ]] && { log "Layer 02 has no user part"; exit 0; }

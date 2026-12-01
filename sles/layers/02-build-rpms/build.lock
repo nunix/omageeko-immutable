@@ -15,6 +15,9 @@ local ttfx
 # Files, Omarchy's file manager from quattro edge (795dfb2); the switch itself is
 # backported by sles/overlay/patches until upstream.lock reaches it
 local folio
+# Screenshots: omasnap, Omarchy's capture + annotation overlay (Print, Super+Shift+S)
+# since Omarchy replaced Satty/Tensaku with it (migration 1788129995)
+local omasnap
 # -- hardware (layer 05 installs it): Bluetooth pairing agent. Omarchy's bt-agent.service
 # runs /usr/bin/bt-agent; SLES and Package Hub lack bluez-tools. Last, so nothing cascades.
 local bluez-tools
