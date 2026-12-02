@@ -12,8 +12,13 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = omarchy
 -- eDP-1 connects before the dock's DP MST outputs, so relative positions
 -- (auto-center-*) placed it at 0x0 and shoved DP-9 aside. Omarchy's internal-
 -- monitor toggle (SUPER+CTRL+Delete, persistent) still decides whether eDP-1 is on.
-hl.monitor({ output = "DP-8", mode = "preferred", position = "-2560x0", scale = omarchy_monitor_scale })
-hl.monitor({ output = "DP-9", mode = "preferred", position = "0x0", scale = omarchy_monitor_scale })
+--
+-- The dock renumbers its DP MST connectors between plugs (DP-8/DP-9 one day,
+-- DP-10/DP-11 the next), so match the DP screens by description. Both G9 halves
+-- share one description: the desc rule catches the DP half, and the later
+-- HDMI-A-1 name rule wins for the HDMI half (Hyprland applies the last match).
+hl.monitor({ output = "desc:Samsung Electric Company LC27G7xT H4ZN902129", mode = "preferred", position = "-2560x0", scale = omarchy_monitor_scale })
+hl.monitor({ output = "desc:Samsung Electric Company LS49AG95 HNTW500105", mode = "preferred", position = "0x0", scale = omarchy_monitor_scale })
 hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "2560x0", scale = omarchy_monitor_scale })
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "320x1440", scale = 1 })
 

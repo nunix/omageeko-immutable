@@ -12,8 +12,16 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   (`output = ""`, preferred, auto) covers the laptop alone and any other screen. Scale
   auto, `GDK_SCALE=2`. Omarchy's internal-monitor toggle (Super menu) decides whether
   eDP-1 is on while docked; undocked it's the only screen.
-  The DP-8/DP-9 names come from the dock's DP MST enumeration under amdgpu; if SLES
-  names them differently, `hyprctl monitors` shows the new names: adjust this file.
+  The dock renumbers its DP MST connectors between plugs (DP-8/DP-9 became DP-10/DP-11
+  on 2026-12-02), so the C27G7 and the G9's DP half are matched by `desc:` (make, model,
+  serial). Both G9 halves share one description: the HDMI-A-1 name rule comes after the
+  G9 `desc:` rule and wins for the HDMI half, as Hyprland applies the last matching rule.
+  Per-monitor workspace blocks (`~/.local/state/omarchy/monitor-workspaces`) can't tell
+  the G9 halves apart either: the one whose connector sorts first (the DP half) gets the
+  plain identity, the HDMI half `... #2`. If the middle and right screens show each
+  other's workspaces, swap those two block numbers in that file, move the workspaces
+  (`hyprctl dispatch "hl.dsp.workspace.move({ workspace = 'N', monitor = 'HDMI-A-1' })"`)
+  and `hyprctl reload`.
 - `hypr/bindings.lua`: the MX thumb-wheel workspace carousel, column swap, autoclicker
   (`~/.local/bin/autoclicker`, not part of omageeko: the key does nothing until it's
   there), legacy dictation keys (only when dictation is installed).
