@@ -50,8 +50,13 @@ o.rebind("SUPER + SHIFT + S", "Screenshot", "omarchy-capture-screenshot")
 o.bind("SUPER + backslash", "Even out window splits", "omarchy-hyprland-window-equalize-splits")
 
 -- omageeko (21K6S0A00C): restart the desktop shell (bar, menus, panels), as
--- `omarchy restart shell` / Update › Process › Shell, e.g. after a Qt update
-o.bind("SUPER + SHIFT + K", "Restart shell", "omarchy-restart-shell")
+-- `omarchy restart shell` / Update › Process › Shell, e.g. after a Qt update.
+-- Moved off Super + Shift + K (now Kit) and over Omarchy's Herdr keybindings menu
+o.rebind("SUPER + CTRL + K", "Restart shell", "omarchy-restart-shell")
+
+-- Kit (Knowledge Inference Tool) in a terminal; pressing the key again focuses
+-- the running window instead of starting a second one
+o.bind("SUPER + SHIFT + K", "Kit", { tui = "kit", focus = true })
 
 -- omageeko (21K6S0A00C): clipboard history (Omarchy's themed clipboard panel,
 -- also on Super+Ctrl+V and the bar's clipboard icon): pick an entry to paste it
