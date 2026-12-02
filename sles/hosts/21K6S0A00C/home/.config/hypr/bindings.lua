@@ -67,3 +67,8 @@ if o.dictation_installed and o.dictation_installed() then
   o.bind("SUPER + CTRL + X", "Toggle dictation", "omarchy-dictation toggle")
   o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop")
 end
+
+-- Swap the default agent (Claude) and ChatGPT: the agent is used more, so it
+-- gets the easier Super + Shift + A
+o.rebind("SUPER + SHIFT + A", "Agent", "omarchy-agent --pick")
+o.rebind("SUPER + SHIFT + CTRL + A", "ChatGPT", { webapp = "https://chatgpt.com" })
