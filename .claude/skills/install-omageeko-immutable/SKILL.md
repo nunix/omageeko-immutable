@@ -13,7 +13,10 @@ by hand, and don't run `zypper in` on the host. Read `AGENTS.md` for the rules.
 
 - Target: `user@ip` (ssh) or "local". Ask for the IP when the user hasn't given it.
 - Host profile: picked from the DMI product name (`sles/hosts/21K6S0A00C` = the user's ThinkPad
-  P14s Gen 4), else `kvm-guest`. New hardware: copy `21K6S0A00C`, adjust `home/.config/hypr/*.lua`,
+  P14s Gen 4), else `kvm-guest`. Names also resolve in `$OMAGEEKO_HOSTS_DIR` when an external
+  profiles repo is in use (e.g. [omageeko-profiles](https://github.com/nunix/omageeko-profiles)), so
+  check `echo $OMAGEEKO_HOSTS_DIR` before blaming the name. New hardware: copy `21K6S0A00C` (or the
+  external `_template`), adjust `home/.config/hypr/*.lua`,
   `omarchy/shell.json`, `theme`, `terminal`, `browser`, `host.packages`. Rehearse a bare-metal
   profile in a VM with `--profile <name>` (layer 05 runs when the profile has `host.packages`).
 - Seed: `github` (default), `none` (full local build, ~50 min), or `user@host`.

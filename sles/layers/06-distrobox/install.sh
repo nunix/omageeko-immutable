@@ -16,7 +16,9 @@ source "$OMAGEEKO_SLES/lib/userland.sh"
 
 LAYER="$OMAGEEKO_SLES/layers/06-distrobox"
 PROFILE="${OMAGEEKO_HOST_PROFILE:-kvm-guest}"
-INI="$OMAGEEKO_SLES/hosts/$PROFILE/distrobox.ini"
+# External profile root (OMAGEEKO_HOSTS_DIR) first, then sles/hosts (lib/common.sh: profile_dir)
+PROFILE_ROOT=$(profile_dir "$PROFILE") || PROFILE_ROOT="$OMAGEEKO_SLES/hosts/$PROFILE"
+INI="$PROFILE_ROOT/distrobox.ini"
 [[ -f $INI ]] || INI="$LAYER/distrobox.ini"
 UNIT=omageeko-box@.service
 UNIT_DIR="$HOME/.config/systemd/user"

@@ -20,7 +20,9 @@ source "$(dirname "$(readlink -f "$0")")/../../lib/common.sh"
 
 LAYER_DIR="$OMAGEEKO_SLES/layers/05-hardware"
 PROFILE="${OMAGEEKO_HOST_PROFILE:-kvm-guest}"
-HOST_PACKAGES="$OMAGEEKO_SLES/hosts/$PROFILE/host.packages"
+# External profile root (OMAGEEKO_HOSTS_DIR) first, then sles/hosts (lib/common.sh: profile_dir)
+PROFILE_ROOT=$(profile_dir "$PROFILE") || PROFILE_ROOT="$OMAGEEKO_SLES/hosts/$PROFILE"
+HOST_PACKAGES="$PROFILE_ROOT/host.packages"
 # every bare-metal profile, like omageeko's layer 05 extras
 COMMON_PACKAGES=(usbmuxd imobiledevice-tools)
 SYSTEM_UNITS=(power-profiles-daemon.service omageeko-bt-device-privacy.service omageeko-bt-device-privacy.timer)

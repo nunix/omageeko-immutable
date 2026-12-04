@@ -7,9 +7,14 @@
 #
 # Options: --ref <branch|tag|commit>   what to fetch (default main)
 #          --fetch-only                fetch the code, don't install
-#          --profile <name>            host profile (sles/hosts/, default kvm-guest)
+#          --profile <name>            host profile (sles/hosts/ or $OMAGEEKO_HOSTS_DIR, default
+#                                      this machine's DMI product name, else kvm-guest)
 #          --seed github|none|<u@h>    prebuilt RPMs (default github: the published release)
 #          --dest <dir>                checkout location (default ~/omageeko-immutable)
+#
+# External profiles (e.g. github.com/nunix/omageeko-profiles) are used by pointing the whole run at
+# them: `OMAGEEKO_HOSTS_DIR=~/omageeko-profiles/profiles bash /tmp/omageeko-bootstrap.sh ...`
+# (the variable is inherited by install.sh and by the resume unit it arms).
 #
 # What it does:
 #   1. checks the system (SLES 16.1 Immutable, not root) and sudo; the install needs
@@ -28,7 +33,7 @@ while (( $# )); do
     --fetch-only) fetch_only=1 ;;
     --dest) dest=${2:?}; shift ;;
     --profile|--seed) install_args+=("$1" "${2:?$1 needs a value}"); shift ;;
-    -h|--help) sed -n '2,23s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27s/^# \{0,1\}//p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
   shift

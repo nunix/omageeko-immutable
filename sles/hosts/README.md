@@ -12,7 +12,8 @@
 
 Selection (`sles/install.sh`): `--profile <name>` > `$OMAGEEKO_HOST_PROFILE` > the machine's
 `/sys/class/dmi/id/product_name` > `kvm-guest`. A DMI name with no directory falls back to
-`kvm-guest` silently; an unknown `--profile` stops the run.
+`kvm-guest` silently; an unknown `--profile` stops the run. Names resolve in `$OMAGEEKO_HOSTS_DIR`
+first, then here (see *Profiles outside this repo* at the end).
 
 ## What a profile is not
 
@@ -47,23 +48,29 @@ Two different things that are easy to confuse:
 Rule of thumb: write a profile per machine — it is additive and cheap (three one-word files plus
 what the hardware actually needs) — and never `--profile` someone else's.
 
-## Hosting profiles outside this repo (considered, not done)
+## Profiles outside this repo
 
-Nothing in the layers requires profiles to live here; `sles/hosts/` is a convention that
-`install.sh` turns into `$OMAGEEKO_SLES/hosts/$profile`. If the family grows (several machines, or
-other people's), profiles can move to a separate repo (`omageeko-hosts` and the like), a website
-tarball, or a package, and be materialised as `sles/hosts/<name>/` before the install runs. What
-this repo keeps regardless: `layers/`, `lib/`, `overlay/`, `packages/` and the generic `kvm-guest`
-fallback.
+Profiles are data, not code: `OMAGEEKO_HOSTS_DIR` points the whole run at another root, so a family of
+machines can keep its profiles where they belong, and this repo keeps `layers/`, `lib/`, `overlay/`,
+`packages/` and the generic `kvm-guest` fallback.
 
-Today `--profile` only resolves a *name* under `sles/hosts/`. Making external profiles first-class
-would need two small changes, not a redesign:
+```bash
+git clone https://github.com/nunix/omageeko-profiles.git ~/omageeko-profiles
+OMAGEEKO_HOSTS_DIR=~/omageeko-profiles/profiles sles/install.sh --unattended
+```
 
-- an `OMAGEEKO_HOSTS_DIR` (or `--profile-dir <path>`) that `sles/lib/common.sh` and the layers'
-  `PROFILE_DIR`/`HOST_PACKAGES` lookups honour, defaulting to `sles/hosts`;
-- a check that a profile directory is complete for its purpose (a `theme` with no
-  `home/` is fine; `host.packages` without a `README.md` is a review flag), plus the same
-  `verify.sh` coverage — external or not, a profile's packages land in a root snapshot.
+Resolution (`sles/lib/common.sh`: `profile_dir`): `$OMAGEEKO_HOSTS_DIR` first, then this repo's
+`sles/hosts/`. The built-in directory stays on the search path on purpose — `kvm-guest` and the
+reference profiles live here — so an external root only holds the profiles it adds. The variable is
+inherited by the resume unit (`omageeko-sles-resume.service` sets `OMAGEEKO_HOSTS_DIR`), so the user
+phase after the reboot still finds the profile.
 
-Until then: a profile borrowed from elsewhere is cloned into `sles/hosts/<name>/` and reviewed like
-code, because that is what it is.
+The example is [`nunix/omageeko-profiles`](https://github.com/nunix/omageeko-profiles): the same
+directory shape as `sles/hosts/<name>/`, a `_template` to copy, a `check.sh` mirroring layer 04/05's
+rules (the one-word `theme`/`terminal`/`browser` values, `host.packages` format, `home/` top-level
+entries) and a worked T2-Mac profile whose README records the prerequisites a profile cannot carry
+(kernel, `/etc/dracut.conf.d`, `/etc/modprobe.d`, firmware blobs).
+
+A profile from anywhere else is still just a directory: clone it into `sles/hosts/<name>/` if you
+would rather not export the variable, and review it like code either way — its `host.packages` land
+in a root snapshot.

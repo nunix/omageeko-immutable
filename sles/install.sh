@@ -11,8 +11,9 @@
 #   --unattended                      = --yes --reboot
 #   --no-final-reboot                 after a resumed user phase, don't reboot into the greeter
 #                                     (default: reboot once and check the greeter, tools/greeter-check)
-#   --profile <name>                  host profile in sles/hosts/ (default: the one named like this
-#                                     machine's DMI product name, e.g. 21K6S0A00C, else kvm-guest)
+#   --profile <name>                  host profile (default: the one named like this machine's DMI
+#                                     product name, e.g. 21K6S0A00C, else kvm-guest). Looked up in
+#                                     sles/hosts/ and in $OMAGEEKO_HOSTS_DIR (external profiles repo)
 #   --seed github|none|<user@host>    prebuilt RPMs for an empty local repo (tools/seed-repo):
 #                                     github = the published release (default), none = build locally
 #   --dry-run                         preflight + resolve the system phase's packages, no changes
@@ -30,10 +31,8 @@ GREETER_HOLD=/var/lib/omageeko/greeter-hold
 RESUME_UNIT=omageeko-sles-resume.service
 L="$OMAGEEKO_SLES/layers"
 
-# Host profile: --profile, $OMAGEEKO_HOST_PROFILE, the machine's model (sles/hosts/<DMI product name>), kvm-guest
-dmi_profile=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
-[[ -n $dmi_profile && -d $OMAGEEKO_SLES/hosts/$dmi_profile ]] || dmi_profile=kvm-guest
-phase=auto yes=0 reboot=0 dry=0 seed=github final_reboot=1 from_resume=0 profile=${OMAGEEKO_HOST_PROFILE:-$dmi_profile}
+# Host profile: --profile, $OMAGEEKO_HOST_PROFILE (lib/common.sh resolved this machine's), kvm-guest
+phase=auto yes=0 reboot=0 dry=0 seed=github final_reboot=1 from_resume=0 profile=${OMAGEEKO_HOST_PROFILE:-kvm-guest}
 while (( $# )); do
   case $1 in
     --phase) phase=${2:?--phase needs a value}; shift ;;
@@ -51,7 +50,7 @@ while (( $# )); do
   shift
 done
 [[ $phase == @(auto|system|user|verify) ]] || die "Unknown phase: $phase"
-[[ -d $OMAGEEKO_SLES/hosts/$profile ]] || die "No host profile $OMAGEEKO_SLES/hosts/$profile"
+profile_root=$(profile_dir "$profile") || die "No host profile '$profile' in $OMAGEEKO_HOSTS_DIR or $OMAGEEKO_SLES/hosts"
 export OMAGEEKO_HOST_PROFILE=$profile
 
 # ---- log everything
@@ -149,7 +148,7 @@ MSG
            "$OMAGEEKO_ROOT/upstream.lock" "$OMAGEEKO_ROOT/packages.map" "$OMAGEEKO_ROOT/tools/omageeko-bump"; do
     [[ -e $f ]] || die "Checkout incomplete: $f missing (git submodule update --init, or sles/tools/sync-guest)"
   done
-  log "  host profile: $profile (machine: $(cat /sys/class/dmi/id/product_name 2>/dev/null || echo '?')$(systemd-detect-virt -q && echo ', virtual'))"
+  log "  host profile: $profile ($profile_root; machine: $(cat /sys/class/dmi/id/product_name 2>/dev/null || echo '?')$(systemd-detect-virt -q && echo ', virtual'))"
   log "  checkout: $OMAGEEKO_IMM (omageeko $(cat "$OMAGEEKO_ROOT/.omageeko-commit" 2>/dev/null || git -C "$OMAGEEKO_ROOT" rev-parse --short HEAD 2>/dev/null || echo '?'))"
 
   if reboot_pending && [[ $(state_get phase) != system-done ]]; then
@@ -203,6 +202,7 @@ User=$USER
 Environment=XDG_RUNTIME_DIR=/run/user/$uid
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus
 Environment=HOME=$HOME
+Environment=OMAGEEKO_HOSTS_DIR=$OMAGEEKO_HOSTS_DIR
 ExecStartPre=+/usr/bin/loginctl enable-linger $USER
 ExecStartPre=+/usr/bin/systemctl start user@$uid.service
 # progress on the screen: the greeter is held (GREETER_HOLD) until this ends

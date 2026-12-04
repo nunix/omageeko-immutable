@@ -7,12 +7,26 @@ set -euo pipefail
 # omageeko/ (git submodule: the main omageeko repo - shared specs, upstream.lock, packages.map).
 OMAGEEKO_IMM="${OMAGEEKO_IMM:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 OMAGEEKO_SLES="$OMAGEEKO_IMM/sles"
+# Host profile root. sles/hosts/ unless OMAGEEKO_HOSTS_DIR points elsewhere (an external profiles
+# repo, e.g. github.com/nunix/omageeko-profiles: OMAGEEKO_HOSTS_DIR=~/omageeko-profiles/profiles).
+# The built-in directory stays on the search path, so kvm-guest (the generic fallback) and the
+# profiles kept here keep working next to an external root.
+OMAGEEKO_HOSTS_DIR="${OMAGEEKO_HOSTS_DIR:-$OMAGEEKO_SLES/hosts}"
+export OMAGEEKO_HOSTS_DIR
+# profile_dir <name>: where that profile lives, external root first, then sles/hosts; fails if none
+profile_dir() {
+  local name=$1 root
+  for root in "$OMAGEEKO_HOSTS_DIR" "$OMAGEEKO_SLES/hosts"; do
+    [[ -n $name && -d $root/$name ]] && { echo "$root/$name"; return 0; }
+  done
+  return 1
+}
 # Host profile, also for layers run on their own: $OMAGEEKO_HOST_PROFILE (install.sh exports it,
 # --profile wins there), else the machine's model (sles/hosts/<DMI product name>), else kvm-guest.
 # Without this a standalone layer 04/05 on the ThinkPad silently used kvm-guest (first bare-metal run).
 if [[ -z ${OMAGEEKO_HOST_PROFILE:-} ]]; then
   OMAGEEKO_HOST_PROFILE=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
-  [[ -n $OMAGEEKO_HOST_PROFILE && -d $OMAGEEKO_SLES/hosts/$OMAGEEKO_HOST_PROFILE ]] || OMAGEEKO_HOST_PROFILE=kvm-guest
+  profile_dir "$OMAGEEKO_HOST_PROFILE" >/dev/null || OMAGEEKO_HOST_PROFILE=kvm-guest
 fi
 export OMAGEEKO_HOST_PROFILE
 OMAGEEKO_ROOT="${OMAGEEKO_ROOT:-$OMAGEEKO_IMM/omageeko}"

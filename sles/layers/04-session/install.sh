@@ -16,7 +16,9 @@ source "$OMAGEEKO_SLES/lib/userland.sh"
 STATE_DIR="$HOME/.local/state/omageeko"
 SKEL="$OMAGEEKO_USER_DATA/skel"
 PROFILE="${OMAGEEKO_HOST_PROFILE:-kvm-guest}"
-PROFILE_DIR="$OMAGEEKO_SLES/hosts/$PROFILE/home"
+# External profile root (OMAGEEKO_HOSTS_DIR) first, then sles/hosts (lib/common.sh: profile_dir)
+PROFILE_ROOT=$(profile_dir "$PROFILE") || PROFILE_ROOT="$OMAGEEKO_SLES/hosts/$PROFILE"
+PROFILE_DIR="$PROFILE_ROOT/home"
 
 parse_phase "$@"
 [[ $PHASE == system ]] && { log "Layer 04 has no system part"; exit 0; }
@@ -33,7 +35,7 @@ export PATH="$OMARCHY_PATH/bin:$HOME/.local/bin:$HOME/.local/share/mise/shims:$P
 
 # Host profile browser (sles/hosts/<profile>/browser): Omarchy's names for it. Exported for
 # omarchy-provision-user (sles/overlay/patches/tree-20-*), which would set chromium.desktop.
-browser_file="$OMAGEEKO_SLES/hosts/$PROFILE/browser"
+browser_file="$PROFILE_ROOT/browser"
 browser="" browser_cmd="" browser_desktop="" browser_flags=""
 if [[ -f $browser_file ]]; then
   browser=$(tr -d '[:space:]' < "$browser_file")
@@ -120,7 +122,7 @@ if [[ -d $PROFILE_DIR ]]; then
 fi
 
 # ---- host profile theme (sles/hosts/<profile>/theme), applied only when it differs
-theme_file="$OMAGEEKO_SLES/hosts/$PROFILE/theme"
+theme_file="$PROFILE_ROOT/theme"
 if [[ -f $theme_file ]]; then
   want=$(tr -d '[:space:]' < "$theme_file")
   if [[ $(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null) != "$want" ]]; then
@@ -130,7 +132,7 @@ fi
 
 # ---- host profile terminal (sles/hosts/<profile>/terminal): what
 # omarchy-install-terminal does, minus the package (the SLES layers provide it)
-term_file="$OMAGEEKO_SLES/hosts/$PROFILE/terminal"
+term_file="$PROFILE_ROOT/terminal"
 if [[ -f $term_file ]]; then
   term=$(tr -d '[:space:]' < "$term_file")
   case $term in
