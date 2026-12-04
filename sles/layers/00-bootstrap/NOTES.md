@@ -62,3 +62,21 @@ Written 2026-11-14 for the minimal-VM install (`sles16.1-min`, 192.168.122.79).
 - Restarting the display manager in place (`systemctl restart`) on this VM always ends in
   `HELPER_TTY_ERROR` loops; test greeter changes with a reboot.
 - Hyprland as the greeter compositor (`xdm_t`) works under SELinux: no denials.
+
+## 2026-12-04: every polkit prompt refused the correct password (MacBookPro16,2)
+- Symptom: adding a Wi-Fi network from the Omarchy bar asked for a password and rejected it,
+  repeatedly. The Wi-Fi itself was fine (`brcmfmac` + `brcmfmac4364b3-pcie`, scans listed APs).
+- Cause, from the journal: `polkit-agent-helper-1: pam_unix(polkit-1:auth): auth could not identify
+  password for [root]` — the prompt authenticated **root**, not the user. `50-default.rules` ships
+  `polkit._suse_admin_groups = []` (the `POLKIT_ADMIN_GROUPS` entry it reads is not in SLES's
+  `/etc/sysconfig/security`), so its admin rule falls back to `unix-user:0`, and SLES locks root's
+  password (`passwd -S root` → `L`). Nothing the user typed could ever succeed; `wheel` was never
+  consulted despite `subject.isInGroup()`.
+- Fix: `49-omageeko-wheel-admin.rules` in the same transaction as the other layer 00 system
+  configuration. Rule files are read in name order, so `49-*` is evaluated before `50-default.rules`;
+  wheel members authenticate as themselves, everyone else keeps the root fallback.
+- Proven live before the layer change: `pkttyagent --process $$ & pkcheck --action-id
+  org.freedesktop.NetworkManager.settings.modify.system --process $$ --allow-user-interaction` in a
+  `script` pty. Before: "Authenticating as: root". After: "Authenticating as: <user>", PAM log
+  `[<user>]`. Useful as the non-interactive half of a test: with a deliberately wrong password the
+  journal names the identity the prompt used.

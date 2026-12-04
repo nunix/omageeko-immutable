@@ -24,6 +24,12 @@
 `/etc/sudoers.d/90-omageeko` gives the user passwordless sudo (the install's resume unit needs it).
 On SLES, sudo's prompt may ask for the user's or root's password depending on the install.
 
+polkit: SLES's `50-default.rules` ships an empty admin group list, so `auth_admin` prompts would
+ask for **root**'s password — locked — and reject the user's. Layer 00 installs
+`/etc/polkit-1/rules.d/49-omageeko-wheel-admin.rules` (wheel members authenticate as themselves).
+If a polkit prompt refuses the right password, check the journal for
+`polkit-agent-helper-1: ... for [root]`: that is this, not a wrong password.
+
 ## SELinux (enforcing)
 
 - systemd can't exec `user_home_t` files: units run `/usr/bin/bash <script>`.

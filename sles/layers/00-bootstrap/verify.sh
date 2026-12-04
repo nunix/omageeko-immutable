@@ -20,6 +20,13 @@ if [[ $dm == sddm ]]; then
   [[ $(stat -c %C /usr/bin/sddm 2>/dev/null) == *:xdm_exec_t:* ]] && ok "sddm labelled xdm_exec_t (SELinux)" || bad "sddm label: $(stat -c %C /usr/bin/sddm)"
 fi
 grep -qx 'strategy=off' /etc/rebootmgr.conf 2>/dev/null && ok "rebootmgr strategy off" || bad "rebootmgr strategy not off"
+# Without this rule the only admin identity polkit accepts is unix-user:0 (50-default.rules ships an
+# empty admin group list) and root's password is locked: every auth_admin prompt fails.
+if sudo grep -qs "isInGroup('wheel')" /etc/polkit-1/rules.d/49-omageeko-wheel-admin.rules; then
+  ok "polkit: wheel authenticates as itself"
+else
+  bad "polkit rule missing (/etc/polkit-1/rules.d/49-omageeko-wheel-admin.rules): auth_admin prompts ask for root's password, which is locked"
+fi
 for u in pipewire.service wireplumber.service pipewire-pulse.socket; do
   [[ -n $(systemctl --user list-unit-files "$u" --no-legend 2>/dev/null) ]] && ok "user unit $u" || bad "user unit $u missing"
 done

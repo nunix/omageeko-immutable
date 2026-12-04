@@ -68,6 +68,30 @@ if [[ $(sudo_cat "$root/etc/rebootmgr.conf") != "$want_rbm" ]]; then
   script+="printf '%s\n' '[rebootmgr]' 'strategy=off' > /etc/rebootmgr.conf
 "
 fi
+# /usr/share/polkit-1/rules.d/50-default.rules ships polkit._suse_admin_groups = [] (the
+# POLKIT_ADMIN_GROUPS entry it reads is gone from /etc/sysconfig/security), so the only admin
+# identity left is unix-user:0. root's password is locked on SLES, so every auth_admin prompt
+# (adding a Wi-Fi network from the bar, pkexec, Flatpak admin actions) rejects the user's correct
+# password. Rule files are read in name order: 49-* is evaluated before 50-default.rules.
+polkit_rule=/etc/polkit-1/rules.d/49-omageeko-wheel-admin.rules
+want_polkit=$(cat <<'OMAGEEKO_EOF'
+// omageeko: SLES leaves polkit's admin group list empty (50-default.rules), which makes root the
+// only identity an auth_admin prompt accepts. root has no password, so grant the openSUSE default
+// instead: members of wheel are the administrators and authenticate with their own password.
+polkit.addAdminRule(function(action, subject) {
+    if (subject.isInGroup('wheel'))
+        return ['unix-user:' + subject.user];
+    return ['unix-user:0'];
+});
+OMAGEEKO_EOF
+)
+if [[ $(sudo_cat "$root$polkit_rule") != "$want_polkit" ]]; then
+  changes+=("polkit: wheel authenticates as itself")
+  script+="install -Dm644 /dev/stdin $polkit_rule <<'OMAGEEKO_EOF'
+$want_polkit
+OMAGEEKO_EOF
+"
+fi
 
 if (( ${#changes[@]} )); then
   log "System configuration: ${changes[*]}"
