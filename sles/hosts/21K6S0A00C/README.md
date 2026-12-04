@@ -4,6 +4,10 @@ Picked automatically by `sles/install.sh` when `/sys/class/dmi/id/product_name` 
 `21K6S0A00C` (or with `--profile 21K6S0A00C`). Taken from the same laptop's live
 Tumbleweed setup on 2026-11-15 (omageeko `hosts/21K6S0A00C` + the live `~/.config`).
 
+**This profile describes this machine only.** Before reusing any of it on other hardware, read
+[../README.md](../README.md): the monitor rules, the fingerprint greeter branch and
+`kernel-default-extra` are facts about this laptop, not defaults.
+
 User files (layer 04 copies them into `$HOME`; differing files are backed up):
 
 - `hypr/monitors.lua`: the desk with 3 screens. DP-8 (Samsung C27G7, 2560x1440@240) |

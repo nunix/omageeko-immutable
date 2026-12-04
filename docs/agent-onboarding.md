@@ -74,7 +74,8 @@ Read in this order; each one links further:
    the published repo and the greeter fixes.
 4. `sles/layers/NN-*/NOTES.md` (findings per layer) and `AGENT.md` (how to rebuild a layer).
 5. `.claude/skills/install-omageeko-immutable/SKILL.md`: install runbook, monitor loop, known failures.
-6. `sles/hosts/<profile>/README.md`: per-machine setup (screens, keybinds, hardware packages).
+6. `sles/hosts/README.md` (what a profile is, and why none of it is portable), then
+   `sles/hosts/<profile>/README.md`: per-machine setup (screens, keybinds, hardware packages).
 7. In the omageeko submodule (Tumbleweed): `README.md`, `docs/`, `packages/omageeko/overlay/INDEX.md`
    (every change made to upstream Omarchy, and why), `docs/bump-runbook.md` (upstream bumps).
 8. GitHub releases of omageeko-immutable named `repo-<hash>`: prebuilt RPMs that fresh installs seed from.

@@ -75,7 +75,8 @@ sles/lib/userland.sh            option B: unpack RPMs, deploy the Omarchy tree i
 sles/overlay/                   SLES replacements laid over the userland tree (pkg-add, update, twbox),
                                 patches, and the sles-atomic agent skill (share/agents/skills, linked by layer 04)
 sles/hosts/<profile>/           per-machine user files, theme/terminal/browser (layer 04), host.packages (layer 05);
-                                picked by DMI product name (sles/hosts/21K6S0A00C = ThinkPad P14s Gen 4), else kvm-guest
+                                picked by DMI product name (sles/hosts/21K6S0A00C = ThinkPad P14s Gen 4), else kvm-guest;
+                                machine-specific by definition: read [hosts/README.md](hosts/README.md) before reusing one
 sles/install.sh                 orchestrator: preflight, seed, phases, resume after reboot, verify, report, final reboot
 sles/bootstrap.sh               fetch the code (no git) and start install.sh --unattended
 sles/tools/sync-guest           copy the checkout to a guest without git

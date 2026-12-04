@@ -16,6 +16,10 @@ this project? Start with [`docs/agent-onboarding.md`](docs/agent-onboarding.md).
 - Fixed decisions: D-1 SDDM upstream style (Wayland greeter in Hyprland, Omarchy theme, via
   `omageeko-sles-sddm`; greetd was rejected), D-2 keep foot, D-3 rebootmgr off, D-4 embed the
   tarball, D-5 host profile `kvm-guest` for VMs.
+- **Host profiles are per machine** (`sles/hosts/<DMI product name>/`, [hosts/README.md](sles/hosts/README.md)):
+  they carry hardware facts (connector/EDID rules, which modules a chip needs, the fingerprint
+  greeter branch), so never point one machine at another's profile. A new machine gets its own
+  profile or the generic `kvm-guest` fallback; layers 00-03 are identical everywhere.
 - Builds run in the SLES BCI builder (`sles/builder/`), SCC through podman secrets. Lock files pin
   everything (`01b-hyprland/hyprland.lock`, `02-build-rpms/build.lock`, `03-omarchy/build.lock`,
   `omageeko/upstream.lock`). The `omageeko/` submodule is the main repo: push omageeko first, then

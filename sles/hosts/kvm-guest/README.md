@@ -1,7 +1,8 @@
 # kvm-guest — SLES 16.1 Immutable test VM (libvirt `sles16.1`)
 
 User files sles/layers/04-session copies into $HOME (existing files are backed up),
-mirroring the Hyprland setup of the reference ThinkPad (hosts/21K6S0A00C):
+mirroring the Hyprland setup of the reference ThinkPad (hosts/21K6S0A00C) — `kvm-guest` is the
+fallback for any machine whose DMI name has no profile; see [../README.md](../README.md).
 
 - `hypr/bindings.lua`, `hypr/input.lua`: from hosts/21K6S0A00C (MX thumb-wheel workspace
   carousel, Mac-like touchpad; docs/touchpad-and-mouse.md).
