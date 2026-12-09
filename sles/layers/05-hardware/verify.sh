@@ -31,6 +31,12 @@ if [[ -f $HOST_PACKAGES ]] && grep -qxE '[[:space:]]*fprintd-pam[[:space:]]*' "$
   systemctl is-enabled -q omageeko-greeter-fingerprint.service && ok "omageeko-greeter-fingerprint.service enabled" || bad "omageeko-greeter-fingerprint.service not enabled"
 fi
 systemctl --user is-enabled -q bt-agent.service 2>/dev/null && ok "bt-agent.service (user) enabled" || bad "bt-agent.service (user) not enabled"
+if grep -qE '\]: AppleT2x4 - ' /proc/asound/cards 2>/dev/null &&
+   [[ -f /usr/share/alsa-card-profile/mixer/profile-sets/apple-t2x4.conf ]]; then
+  t2_rule="${XDG_CONFIG_HOME:-$HOME/.config}/wireplumber/wireplumber.conf.d/90-apple-t2x4.conf"
+  cmp -s "$OMAGEEKO_SLES/layers/05-hardware/90-apple-t2x4.conf" "$t2_rule" &&
+    ok "Apple T2x4 WirePlumber rule" || bad "Apple T2x4 WirePlumber rule missing or different"
+fi
 if [[ -f $HOME/.config/omageeko/monitor-wake-kick ]]; then
   systemctl --user is-enabled -q omageeko-monitor-wake-kick.service && ok "monitor wake kick enabled" || bad "monitor wake kick not enabled"
   exe=$(systemctl --user show -P ExecStart omageeko-monitor-wake-kick.service | sed -n 's/.*path=\([^ ;]*\).*/\1/p')

@@ -10,7 +10,7 @@
 #     - power-profiles-daemon and omageeko-bt-device-privacy.{service,timer} enabled
 #     - iPhone USB tethering: usbmuxd + imobiledevice-tools (Package Hub) and ipheth-kmp-default
 #       (built in layer 02: SLES's kernel has CONFIG_USB_IPHETH off); omageeko's +extras
-#   user: omageeko-monitor-wake-kick.service when the host profile lists monitors
+#   user: monitor wake kick for profiles that list monitors, WirePlumber rule for Apple T2x4
 # Runs on bare metal, or in a VM when the profile has host.packages (rehearsal);
 # otherwise it's a no-op. Firmware is already in a minimal SLES (kernel-firmware-all).
 # Not here (manual, interactive): fingerprint enrollment (omarchy-setup-security-fingerprint).
@@ -65,7 +65,17 @@ if [[ $PHASE != user ]]; then
   [[ $PHASE == system ]] && { finish_layer "sles/layers/05-hardware/install.sh --phase user"; exit 0; }
 fi
 
-# ---- user: Bluetooth pairing agent and monitor wake kick
+# ---- user: audio, Bluetooth pairing agent and monitor wake kick
+if grep -qE '\]: AppleT2x4 - ' /proc/asound/cards 2>/dev/null &&
+   [[ -f /usr/share/alsa-card-profile/mixer/profile-sets/apple-t2x4.conf ]]; then
+  t2_rule="${XDG_CONFIG_HOME:-$HOME/.config}/wireplumber/wireplumber.conf.d/90-apple-t2x4.conf"
+  if ! cmp -s "$LAYER_DIR/90-apple-t2x4.conf" "$t2_rule"; then
+    [[ ! -e $t2_rule ]] || cp -a --no-preserve=context,xattr "$t2_rule" "$t2_rule.bak.$(date +%s)"
+    install -Dm644 "$LAYER_DIR/90-apple-t2x4.conf" "$t2_rule"
+    log "Apple T2x4 audio rule installed; applies the next time WirePlumber starts"
+  fi
+fi
+
 systemctl --user daemon-reload
 # Omarchy enables bt-agent.service at the first login (install/user/first-run); enable it now
 # so pairing works from that login on and verify can check it
