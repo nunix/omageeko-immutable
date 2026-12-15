@@ -1,5 +1,19 @@
 # SLES layer 05 — notes
 
+## 2026-12-15: iPhone plugged in before layer 05 ran never tethers
+- `usbmuxd.service` has no `[Install]` section: it cannot be enabled, it only starts
+  from the udev rule on `ACTION=add` (which also writes `bConfigurationValue=0`).
+  A phone plugged in before the packages landed, or before the snapshot booted,
+  therefore never starts usbmuxd, stays in its PTP configuration and exposes no
+  ipheth interface -- the 2026-11-16 "replug it" gotcha below, now handled in code:
+  the user phase replays a udev `add` uevent for any connected iPhone (05ac:12a*)
+  when the unit is present. Paired/tethered state itself still needs Personal
+  Hotspot on, the phone unlocked and **Trust** (`idevicepair pair` if needed).
+- Reproduced on the MicroOS sibling (MacBookPro16,2, same layer code): phone
+  enumerated 05ac:12a8 in PTP config, `usbmuxd` missing entirely there -- see
+  omageeko-micro layer 05 NOTES 2026-12-15, which also drops the SLES-only KMP
+  reference that target had copied verbatim.
+
 ## 2026-12-09: Apple T2x4 headphones
 - On `MacBookPro16,2`, the legacy `apple-t2.conf` profile tried to open a nonexistent
   `front:` PCM and left PipeWire with Dummy Output. The installed `apple-t2x4.conf`

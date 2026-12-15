@@ -738,6 +738,11 @@ verify Agama details. Machine time: full unseeded build ≈ 50 min, seeded ≈ 1
     `ipheth` for the running kernel. Notes in `sles/layers/05-hardware/NOTES.md`, usage in the
     sles-atomic skill's `hardware.md`.
   - Gotcha: a phone plugged in before the snapshot boots needs a replug so udev starts usbmuxd.
+  - 2026-12-15 follow-up: usbmuxd cannot be enabled (no `[Install]`; udev `ACTION=add`
+    only), so that replug is now done in code -- layer 05's user phase replays a udev
+    `add` uevent for a connected iPhone. Reproduced/fixed first on the MicroOS sibling
+    (MacBookPro16,2), where `usbmuxd` was missing entirely and the phone sat in PTP
+    config with no ipheth interface; see layer 05 NOTES there and above.
   - The new `build.lock` entry and spec change the lock hash, so the seed was republished from
     this laptop: `repo-0c7c8d9ddf6f` (154 RPMs, 887 MB), with the new `publish-repo local`
     (no ssh to itself).

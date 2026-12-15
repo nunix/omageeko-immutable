@@ -23,6 +23,8 @@ Edit the profile in the checkout, then rerun layer 04 (user files) or 05 (packag
   (`packages/ipheth`) from SLES's own `kernel-source`; `rebuild-on` rebuilds it on kernel updates.
   Unsigned: loads because Secure Boot is off. Use: Personal Hotspot on, plug in, unlock, **Trust**;
   if nothing shows up, `idevicepair pair` and replug; `nmcli device` lists the ethernet link.
+  (`usbmuxd` is udev-activated on `add` only and cannot be enabled; layer 05's user phase
+  replays a udev `add` uevent for an already-plugged iPhone, so no replug is needed there.)
 
 ## This laptop: ThinkPad P14s Gen 4 AMD (`21K6S0A00C`)
 

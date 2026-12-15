@@ -65,7 +65,20 @@ if [[ $PHASE != user ]]; then
   [[ $PHASE == system ]] && { finish_layer "sles/layers/05-hardware/install.sh --phase user"; exit 0; }
 fi
 
-# ---- user: audio, Bluetooth pairing agent and monitor wake kick
+# ---- user: iPhone tethering activation, audio, Bluetooth pairing agent, monitor wake kick
+# usbmuxd is udev-activated on ACTION=add only (its unit has no [Install], so it cannot
+# be enabled): a phone already plugged in when the packages landed -- or before this
+# snapshot booted -- never gets an add event, stays in its PTP configuration and no
+# ipheth interface appears (the old "replug it" gotcha). Replay add for any connected
+# iPhone so udev starts usbmuxd and switches the phone out of PTP; no replug needed.
+if [[ -f /usr/lib/systemd/system/usbmuxd.service ]]; then
+  for d in /sys/bus/usb/devices/*; do
+    [[ -f $d/idVendor && -f $d/idProduct ]] || continue
+    [[ $(cat "$d/idVendor") == 05ac && $(cat "$d/idProduct") == 12a* ]] || continue
+    log "iPhone present at ${d##*/}: replaying udev add so usbmuxd starts"
+    sudo sh -c "printf add > ${d}/uevent"
+  done
+fi
 if grep -qE '\]: AppleT2x4 - ' /proc/asound/cards 2>/dev/null &&
    [[ -f /usr/share/alsa-card-profile/mixer/profile-sets/apple-t2x4.conf ]]; then
   t2_rule="${XDG_CONFIG_HOME:-$HOME/.config}/wireplumber/wireplumber.conf.d/90-apple-t2x4.conf"
