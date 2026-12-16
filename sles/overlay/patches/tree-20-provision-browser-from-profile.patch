@@ -1,19 +1,20 @@
-# omageeko-sles: omarchy-provision-user hard-codes chromium.desktop as the default browser.
-# SLES installs the host profile's browser (Brave) from Flathub, so on a fresh install
-# chromium.desktop doesn't exist, xdg-settings exits 2 and provisioning aborts (run 6).
+# omageeko-sles: omarchy-provision-user hard-codes google-chrome.desktop as the default
+# browser. SLES installs the host profile's browser (Brave by default) from Flathub, so on a
+# fresh install that entry doesn't exist; xdg-mime exits non-zero and provisioning aborts.
 # Use the profile's browser (layer 04 exports OMAGEEKO_BROWSER_DESKTOP) and don't abort.
+# Rebased on Omarchy v4.6.0 (1b37ae9): the 4.5 xdg-settings call is now xdg-mime.
 # Applied to the userland tree by layer 03 (sles/lib/userland.sh) with patch -p1 --fuzz=0.
---- a/bin/omarchy-provision-user	2026-11-15 12:56:12.190380398 +0100
-+++ b/bin/omarchy-provision-user	2026-11-15 12:56:12.199843728 +0100
-@@ -125,7 +125,10 @@
- source "$OMARCHY_INSTALL/user/all.sh"
- 
+--- a/bin/omarchy-provision-user
++++ b/bin/omarchy-provision-user
+@@ -122,6 +122,9 @@
+ fi
  omarchy-refresh-applications
--env -u BROWSER XDG_CURRENT_DESKTOP= xdg-settings set default-web-browser chromium.desktop
+-XDG_CURRENT_DESKTOP= xdg-mime default google-chrome.desktop \
+-  text/html x-scheme-handler/http x-scheme-handler/https x-scheme-handler/about x-scheme-handler/unknown
 +# omageeko-sles: the host profile picks the browser (layer 04 exports OMAGEEKO_BROWSER_DESKTOP),
 +# and SLES installs it from Flathub; an entry that isn't installed must not abort provisioning
-+env -u BROWSER XDG_CURRENT_DESKTOP= xdg-settings set default-web-browser "${OMAGEEKO_BROWSER_DESKTOP:-chromium.desktop}" ||
-+  echo "omageeko-sles: ${OMAGEEKO_BROWSER_DESKTOP:-chromium.desktop} is not installed; layer 04 sets the default browser" >&2
- xdg-mime default HEY.desktop x-scheme-handler/mailto
++XDG_CURRENT_DESKTOP= xdg-mime default "${OMAGEEKO_BROWSER_DESKTOP:-google-chrome.desktop}" \
++  text/html x-scheme-handler/http x-scheme-handler/https x-scheme-handler/about x-scheme-handler/unknown ||
++  echo "omageeko-sles: ${OMAGEEKO_BROWSER_DESKTOP:-google-chrome.desktop} is not installed; layer 04 sets the default browser" >&2
  
  if (( first_install )); then
