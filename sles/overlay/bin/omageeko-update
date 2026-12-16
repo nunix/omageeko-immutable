@@ -16,9 +16,45 @@ check=0
 
 section() { echo -e "\e[32m\n$*\e[0m"; }
 
+snapper_value() {
+  sudo snapper --csvout list --columns "number,$1" | awk -F, '$2=="yes"{print $1}'
+}
+
 if (( check )); then
   section "Host (SLES)"
-  zypper --non-interactive --quiet list-updates 2>/dev/null | tail -n +3 || echo "  (could not query)"
+  # On SLES Immutable the host is updated by transactional-update into a snapshot
+  # that only boots next reboot. Check against that next-boot snapshot: updates
+  # already installed there must not be reported as still pending, and a pending
+  # snapshot must be called out because plain zypper cannot apply it.
+  default=$(snapper_value default)
+  active=$(snapper_value active)
+  root=/
+  if [[ -n $default && -n $active && $default != $active ]]; then
+    root="/.snapshots/$default/snapshot"
+    echo "  pending snapshot #$default (booted #$active): reboot to activate"
+  fi
+  if updates=$(zypper --non-interactive --quiet list-updates 2>/dev/null); then
+    pending_rows=""
+    while IFS= read -r line; do
+      [[ $line == v* ]] || continue
+      name=$(awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$3); print $3}' <<<"$line")
+      available=$(awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/,"",$5); print $5}' <<<"$line")
+      if [[ $root != / ]]; then
+        have=$(sudo rpm --root "$root" -q --qf '%{VERSION}-%{RELEASE}' "$name" 2>/dev/null || true)
+        [[ $have == "$available" ]] && continue
+      fi
+      pending_rows+="$line"$'\n'
+    done <<<"$updates"
+    if [[ -n $pending_rows ]]; then
+      printf '%s' "$pending_rows"
+    elif [[ $root != / ]]; then
+      echo "  none for the next boot (pending snapshot already has the available updates)"
+    else
+      echo "  none"
+    fi
+  else
+    echo "  (could not query)"
+  fi
   section "Flathub (user)"
   flatpak remote-ls --user --updates 2>/dev/null || true
   section "mise"
