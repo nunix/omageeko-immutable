@@ -25,6 +25,14 @@ if (( check )); then
   mise outdated 2>/dev/null || true
   section "Boxes"
   echo "  Tumbleweed box: $(omageeko-twbox list | wc -l) packages; Arch box: $(omageeko-box list | wc -l) packages"
+  section "Omarchy migrations"
+  if [[ -x $HOME/.local/share/omarchy/bin/omarchy-migrate ]]; then
+    pending=$(OMARCHY_PATH="$HOME/.local/share/omarchy" \
+      "$HOME/.local/share/omarchy/bin/omarchy-migrate" --pending 2>/dev/null || true)
+    if [[ -n $pending ]]; then printf '%s\n' "$pending" | sed 's/^/  /'; else echo "  none"; fi
+  else
+    echo "  (the Omarchy tree is not deployed yet)"
+  fi
   exit 0
 fi
 
@@ -45,6 +53,18 @@ if [[ -d $CHECKOUT/sles/layers ]]; then
   done
 else
   echo "omageeko: no checkout at $CHECKOUT; skipping the omageeko layers" >&2
+fi
+
+# 4.6 gates Arch-only migrations with the decisions in migrations.tsv +
+# migrations-sles.tsv; the overlay replacement must run after the tree is deployed
+# (layer 03 above), otherwise the next login notification runs an unpatched one.
+section "Omarchy migrations"
+if [[ -x $HOME/.local/share/omarchy/bin/omarchy-migrate ]]; then
+  OMARCHY_PATH="$HOME/.local/share/omarchy" \
+  PATH="$HOME/.local/share/omarchy/bin:$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH" \
+    "$HOME/.local/share/omarchy/bin/omarchy-migrate" || echo "omageeko: omarchy-migrate failed" >&2
+else
+  echo "omageeko: no omarchy-migrate in the tree; skipping" >&2
 fi
 
 section "mise tools"

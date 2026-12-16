@@ -1,0 +1,163 @@
+#!/bin/bash
+
+# omarchy:summary=Run pending Omarchy migrations.
+# omarchy:args=[--pending]
+# omageeko-sles overlay replacement (deploy: sles/overlay/bin/, copied over
+# the tree by layer 03 after the RPM patches). Based on upstream 4.6
+# bin/omarchy-migrate with the omageeko zypper-wait patch, plus one change:
+# decisions in ~/.local/share/omageeko/migrations.tsv are honoured here.
+# `skip` and `patched` migrations are marked done without running - they are
+# Arch-only or already done by the omageeko layers, and several of them do
+# not self-guard (e.g. 1794859637.sh calls pacman-conf under `bash -e`, which
+# killed the whole queue at that migration on 2026-12-16). `run`, `portable`
+# and unclassified migrations run as upstream.
+#
+# SLES: migrations-sles.tsv (deployed next to the shared file by layer 03)
+# overrides a decision per migration, so a SLES difference (GRUB2 + snapper
+# instead of systemd-boot/limine, SDDM instead of greetd, host packages that
+# are userland here) does not need a change in the shared submodule.
+# Keep in sync with packages/omageeko/patches/omarchy-migrate.patch (zypper
+# wait) if the RPM patch ever grows the same gating.
+
+set -euo pipefail
+
+mode="run"
+
+usage() {
+  echo "Usage: omarchy-migrate [--pending]"
+}
+
+while (($#)); do
+  case "$1" in
+    --pending|--check)
+      mode="pending"
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+OMARCHY_PATH="${OMARCHY_PATH:-$HOME/.local/share/omarchy}"
+STATE_DIR="${OMARCHY_MIGRATION_STATE:-$HOME/.local/state/omarchy/migrations}"
+MIGRATIONS_DIR="$OMARCHY_PATH/migrations"
+MIGRATIONS_TSV="${OMAGEEKO_MIGRATIONS_TSV:-$HOME/.local/share/omageeko/migrations.tsv}"
+MIGRATIONS_SLES_TSV="${OMAGEEKO_MIGRATIONS_SLES_TSV:-$HOME/.local/share/omageeko/migrations-sles.tsv}"
+
+# omageeko decision for a migration file: run|skip|patched (empty = none).
+# SLES decisions win over the shared (Tumbleweed/micro) file.
+migration_decision() {
+  local file decision
+  for file in "$MIGRATIONS_SLES_TSV" "$MIGRATIONS_TSV"; do
+    [[ -f $file ]] || continue
+    decision=$(awk -F'\t' -v n="$1" '!/^#/ && $1 == n { print $2; exit }' "$file")
+    [[ -n $decision ]] && { printf '%s\n' "$decision"; return 0; }
+  done
+}
+
+migration_entries() {
+  [[ -d $MIGRATIONS_DIR ]] || return 0
+
+  local file filename
+
+  for file in "$MIGRATIONS_DIR"/*.sh; do
+    [[ -f $file ]] || continue
+    filename=${file##*/}
+    printf '%s\t%s\t%s\n' "$filename" "$file" "$STATE_DIR/$filename"
+  done
+}
+
+pending_migrations() {
+  local name file marker decision
+
+  while IFS=$'\t' read -r name file marker; do
+    [[ -n $name ]] || continue
+    if [[ ! -f $marker ]]; then
+      decision=$(migration_decision "$name")
+      [[ $decision == skip || $decision == patched ]] && continue
+      printf '%s\n' "$name"
+    fi
+  done < <(migration_entries)
+}
+
+if [[ $mode == "pending" ]]; then
+  pending_output=$(pending_migrations)
+  if [[ -n $pending_output ]]; then
+    printf '%s\n' "$pending_output"
+    exit 0
+  else
+    exit 1
+  fi
+fi
+
+# omageeko: zypper holds /run/zypp.pid (always present) with the PID of a running transaction
+zypper_transaction_running() {
+  local pid
+  pid=$(cat /run/zypp.pid 2>/dev/null) || return 1
+  [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null
+}
+
+wait_for_pacman_transaction() {
+  zypper_transaction_running || return 0
+  echo "$(omarchy-i18n update.migrationsWaiting)"
+
+  for _ in {1..900}; do
+    zypper_transaction_running || return 0
+    sleep 1
+  done
+
+  echo "$(omarchy-i18n update.migrationsDeferred)"
+  exit 0
+}
+
+wait_for_pacman_transaction
+
+mkdir -p "$STATE_DIR"
+[[ -d $MIGRATIONS_DIR ]] || exit 0
+
+deferred=0
+while IFS=$'\t' read -r name file marker <&3; do
+  [[ -n $name ]] || continue
+
+  if [[ ! -f $marker ]]; then
+    decision=$(migration_decision "$name")
+    if [[ $decision == skip || $decision == patched ]]; then
+      echo -e "\e[32m\nomageeko: $decision $name (marked done without running; see migrations.tsv)\e[0m"
+      mkdir -p "$(dirname "$marker")"
+      touch "$marker"
+      continue
+    fi
+
+    echo -e "\e[32m\n$(omarchy-i18n update.migration "${name%.sh}")\e[0m"
+    status=0
+    OMARCHY_PATH="$OMARCHY_PATH" bash -euo pipefail "$file" 3<&- || status=$?
+
+    # 75 (EX_TEMPFAIL) means the migration is waiting on a package that has not
+    # landed yet, such as a dev checkout ahead of its settings package. It stays
+    # pending and holds back the rest of the queue, but the update goes on.
+    if (( status == 75 )); then
+      echo "$(omarchy-i18n update.migrationDeferred "${name%.sh}")"
+      deferred=1
+      break
+    elif (( status != 0 )); then
+      exit $status
+    fi
+
+    mkdir -p "$(dirname "$marker")"
+    touch "$marker"
+  fi
+done 3< <(migration_entries)
+
+# Clear a login-time notification the user left sitting there and then resolved
+# by running migrations some other way. The substring matches both the current
+# and legacy notification titles. A deferred migration is still pending, so its
+# reminder stays.
+if (( ! deferred )); then
+  omarchy-notification-dismiss "Omarchy Migrations" >/dev/null 2>&1 || true
+fi

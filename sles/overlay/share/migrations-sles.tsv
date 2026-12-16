@@ -1,0 +1,21 @@
+# omageeko-sles: migration decisions that differ from the shared (Tumbleweed/micro)
+# file, packages/omageeko/migrations.tsv in the submodule. Same format:
+#   <migration.sh> <TAB> run|skip|patched <TAB> reason
+# sles/overlay/bin/omarchy-migrate reads this file first and falls back to the
+# shared decisions, so only real SLES differences belong here.
+#
+# Review of the shared 4.6 decisions (2026-12-16): the systemd-boot/limine, T2,
+# Snapdragon, NVIDIA, linux-omarchy, greetd/splash and idempotent-gate decisions
+# carry over as they are. The two below do not:
+#
+# 1794472964: shared says "papers + xdg-user-dirs present via layers". On SLES
+# xdg-user-dirs is a host package, but Papers is not; the migration's
+# omarchy-pkg-add then exports org.gnome.Papers.desktop from the Tumbleweed
+# distrobox, which is what the 4.6 mimeapps.list expects for application/pdf.
+# pacman -Qqd is guarded, so the Arch half is a no-op.
+1794472964.sh	run	install Papers into the Tumbleweed box (xdg-user-dirs is on the host); the 4.6 mimeapps points application/pdf at org.gnome.Papers.desktop
+#
+# 1795284903: shared "patched" targets the T2 Macs (micro layer 05). The SLES
+# hosts are a ThinkPad (21K6S0A00C) and KVM guests; no FaceTime HD hardware, and
+# the T2 path belongs to omageeko-micro.
+1795284903.sh	skip	no FaceTime HD / T2 hardware on the SLES hosts; layer 05 owns T2 on omageeko-micro
