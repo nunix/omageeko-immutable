@@ -15,7 +15,7 @@ source "$(dirname "$(readlink -f "$0")")/../../lib/common.sh"
 
 LAYER_DIR="$OMAGEEKO_SLES/layers/02-build-rpms"
 INSTALL=(quickshell owe owe-lockfeed omarchy-hyprland-titlebars hyprland-preview-share-picker ttfx folio omasnap
-         qtengine omarchy-screensaver omaview plain omarchy-local-ai fantasi flowtunes)
+         qtengine omarchy-screensaver omaview plain omarchy-local-ai fantasi flowtunes libopenh264-8)
 
 parse_phase "$@"
 [[ $PHASE == user ]] && { log "Layer 02 has no user part"; exit 0; }

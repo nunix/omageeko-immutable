@@ -98,10 +98,14 @@ why, before any host snapshot or userland redeploy:
   local-model apps (omarchy-local-ai, fantasi, flowtunes). The screensaver spec is adapted to
   install at `/usr/lib/omarchy-screensaver/` (upstream execs that path; `%{_libdir}` is
   `/usr/lib64` here) and qtengine to require `kf6-extra-cmake-modules` (SLES name for ECM).
-- **Theme media encode.** The pinned 2026.12 intros/loops were checked: none exceeds H.264 level
-  5.1 / 36456 macroblocks, so the spec's `libx264` re-encode branch does not run and SLES's
-  ffmpeg (openh264 only) is not needed. A future media bump that does trigger it needs a
-  Tumbleweed/libx264 build step; note it then.
+- **Theme media encode.** Upstream 4.6 now ships 17 intros/loops above H.264 Level 5.1 (Level
+  6.0 or >36456 macroblocks) that libopenh264 cannot decode. The omageeko spec re-encodes them at
+  build time with TW's Packman ffmpeg, but the SLES builder's ffmpeg lacks the native H.264
+  decoder/libx264, so they arrived untouched. `theme-media-normalize.sh` now re-encodes any such
+  files to Level 5.1 in the deployed tree using the Arch distrobox's ffmpeg (called by layer 03
+  when the box already exists and by layer 06 after creating it). SLES's `libopenh264-8` is also
+  the dummy `noopenh264` package; layer 02 now builds and installs the real OpenH264 2.6.0
+  (`packages/openh264`) with the same soname so OWE's H.264 live backgrounds actually decode.
 - **Hyprland stays 0.57.2.** Micro verified the 4.6 config against it; only the two 3-finger
   left/right default gestures need unsetting before the host profile's carousel (done in both
   `sles/hosts/*/home/.config/hypr/input.lua`).

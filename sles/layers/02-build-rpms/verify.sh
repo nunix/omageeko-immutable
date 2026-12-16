@@ -5,10 +5,19 @@ set +e
 fail=0; ok() { printf '  \e[32mok\e[0m   %s\n' "$1"; }; bad() { printf '  \e[31mFAIL\e[0m %s\n' "$1"; fail=1; }
 reboot_pending && bad "a newer snapshot is waiting for a reboot"
 for p in quickshell owe owe-lockfeed omarchy-hyprland-titlebars hyprland-preview-share-picker ttfx folio omasnap \
-         qtengine omarchy-screensaver omaview plain omarchy-local-ai fantasi flowtunes; do
+         qtengine omarchy-screensaver omaview plain omarchy-local-ai fantasi flowtunes libopenh264-8; do
   v=$(rpm -q --qf '%{VERSION}-%{RELEASE} %{VENDOR}' "$p" 2>/dev/null)
   [[ $v == *omageeko* ]] && ok "$p ${v% *}" || bad "$p not installed from omageeko-local"
 done
+# SLES's libopenh264 is the noopenh264 dummy; OWE live backgrounds need the real H.264 decoder.
+tmp=$(mktemp -d)
+if ffmpeg -v error -y -f lavfi -i color=c=black:s=64x64:d=1 -c:v libopenh264 -pix_fmt yuv420p "$tmp/t.mp4" 2>/dev/null &&
+   ffmpeg -v error -i "$tmp/t.mp4" -f null - 2>/dev/null; then
+  ok "libopenh264 H.264 encode/decode"
+else
+  bad "libopenh264 H.264 encode/decode (still the noopenh264 dummy?)"
+fi
+rm -rf "$tmp"
 quickshell --version &>/dev/null && ok "quickshell --version" || bad "quickshell does not start"
 quickshell --private-check-compat &>/dev/null && ok "quickshell Qt compat check" || bad "quickshell built against another Qt (OMAGEEKO_REBUILD=quickshell)"
 [[ -f /usr/lib/omarchy-hyprland-titlebars/titlebars.so ]] && ok "titlebars plugin" || bad "titlebars plugin missing"

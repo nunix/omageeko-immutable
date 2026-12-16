@@ -73,6 +73,10 @@ else
   log "Omarchy $(omarchy_release) deployed"
 fi
 
+# SLES's builder has no native H.264 decoder/libx264, so upstream Level 6.0
+# intros/loops arrive as-is; the Arch box (layer 06) re-encodes them to 5.1.
+bash "$OMAGEEKO_SLES/layers/03-omarchy/theme-media-normalize.sh"
+
 # ---- Ghostty bundle (default terminal)
 ghostty_rpm=$(local_rpm ghostty)
 if [[ -x $GHOSTTY_HOME/bin/ghostty && $(cat "$STAMP_DIR/03-ghostty-deployed" 2>/dev/null) == "$(basename "$ghostty_rpm")" &&

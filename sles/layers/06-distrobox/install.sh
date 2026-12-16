@@ -109,4 +109,8 @@ for box in "${boxes[@]}"; do
   systemctl --user enable --now "omageeko-box@$box.service"
 done
 
+# The Arch box has ffmpeg with the native H.264 decoder + libx264: normalize any
+# Level 6.0 theme intros/loops layer 03 could not re-encode in the SLES builder.
+bash "$OMAGEEKO_SLES/layers/03-omarchy/theme-media-normalize.sh"
+
 log "Layer 06 done. Run layers/06-distrobox/verify.sh"

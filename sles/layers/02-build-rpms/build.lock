@@ -36,3 +36,7 @@ local bluez-tools
 # -- hardware (layer 05 installs it): iPhone USB tethering. SLES builds its kernel without
 # CONFIG_USB_IPHETH; this KMP (ipheth-kmp-default) builds the driver from SLES's kernel-source.
 local ipheth
+# -- codec: SLES's libopenh264-8 is the noopenh264 dummy (no decoder), but SLES ffmpeg-7's
+# libavcodec61 only has the libopenh264 H.264 decoder; Omarchy 4.6 OWE live backgrounds
+# (H.264 mp4 intros/loops) need the real library, like Packman's on Tumbleweed.
+local openh264
