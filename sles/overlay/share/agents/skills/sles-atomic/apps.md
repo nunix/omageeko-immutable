@@ -7,7 +7,7 @@ the SLES overrides `pkgmap-sles.tsv`, and installs into userland only.
 
 | # | Where | For | How |
 |---|---|---|---|
-| 1 | **Already on the host** (the layers) | the desktop stack, drivers, daemons | nothing: `rpm -q <pkg>`; `pkgmap-sles.tsv` marks what the layers provide (`@cmd:`) |
+| 1 | **Already on the host** (the layers) | the desktop stack, drivers, daemons, and the 4.6 desktop apps (qtengine, omarchy-screensaver, omaview, plain, the local-model apps) | nothing: `rpm -q <pkg>`; `pkgmap-sles.tsv` marks what the layers provide (`@cmd:`) |
 | 2 | **mise** | CLI tools, language runtimes, agent CLIs (claude, codex, gh…, kit) | `mise use -g <tool>`; Omarchy's own list is `~/.config/mise/conf.d/omarchy-tools.toml` (lazy installs) |
 | 3 | **Flathub `--user`** | GUI apps | `flatpak install --user flathub <app-id>`; browsers also need Omarchy's command + desktop id (see below) |
 | 4 | **Tumbleweed box** (`omageeko-tw`) | anything packaged for openSUSE, incl. vendor repos (Chrome, VS Code, 1Password…) | `omageeko-twbox install <tw-name>`; exports launchers and commands the host lacks |

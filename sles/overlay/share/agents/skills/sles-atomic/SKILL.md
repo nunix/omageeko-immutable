@@ -57,10 +57,10 @@ Use it **with the `omarchy` skill** (desktop customization: Hyprland, bar, theme
 |---|---|
 | Base | SLES 16.1 Immutable (registered with SCC + Package Hub) |
 | Host changes | `transactional-update` / `tukit`, one snapshot per run, active after reboot |
-| Omarchy | userland tree `~/.local/share/omarchy` (option B) + host RPM `omageeko-sles(-sddm)` |
+| Omarchy | userland tree `~/.local/share/omarchy` v4.6.0 (option B) + host RPM `omageeko-sles(-sddm)` |
 | Built packages | local repo `/var/lib/omageeko/repo` (`omageeko-local`), seeded from GitHub releases |
 | Apps | mise, Flathub `--user`, `omageeko-tw` distrobox, Arch box, podman |
-| Login | SDDM, Omarchy's Wayland greeter in Hyprland → "Omarchy" uwsm session |
+| Login | SDDM, Omarchy's Wayland greeter in Hyprland → "Omarchy" uwsm session (4.6's greetd + splash not adopted; greeter theme frozen at 4.5) |
 | Browser | Brave (Flathub, `brave` + `brave-browser.desktop`) |
 | Security | SELinux enforcing |
 

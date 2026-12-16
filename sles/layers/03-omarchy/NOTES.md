@@ -69,3 +69,42 @@ userland tree and the Ghostty bundle from the RPMs already in the local repo (no
 - Fixed 2026-11-14: the Ghostty deploy stamp shared the name `03-ghostty` with the build stamp
   `build_lock` writes for the `ghostty` entry, so each overwrote the other and Ghostty rebuilt on
   every run. The deploy stamp is now `03-ghostty-deployed`.
+
+## 2026-12-16: Omarchy 4.6 port (repo side; not deployed yet)
+Submodule `5fc36d0` (v4.5.0) -> `7bbbad9` (v4.6.0, upstream `1b37ae9`). What changed here and
+why, before any host snapshot or userland redeploy:
+- **Login stack stays SDDM (D-1).** Upstream 4.6 deleted `default/sddm/*` and ships greetd +
+  `default/splash` instead. The vendored theme in `packages/omageeko-sles/sddm/` is now a frozen
+  copy (no upstream file to compare against); `verify.sh` checks the install and the fingerprint
+  patch instead. `omarchy-theme-set-splash` is an overlay no-op (GRUB2 + Plymouth + SDDM have
+  nothing to write on the ESP) and `omarchy-update-boot-splash` already exits 0 without the
+  omarchy-splash mkinitcpio hook. `omarchy-system-login` is upstream's greetd writer; no caller
+  runs it here (`provision-owner` and factory reset are stubbed), so it is left as-is.
+- **Files replaces Nautilus is upstream now.** Dropped `tree-10-files-replaces-nautilus.patch`
+  and its `config-10` skel patch; 4.6 already points `inode/directory` at `folio.desktop`.
+  `tree-20-provision-browser-from-profile.patch` is rebased on 4.6 (`xdg-settings` became
+  `xdg-mime`). The layer 04 user fix for old `mimeapps.list`/dock pins stays.
+- **Migrations.** 4.6 ships 30+ migrations and their decisions in the omageeko RPM
+  (`~/.local/share/omageeko/migrations.tsv`). The Arch-only ones do not self-guard and kill the
+  queue (micro hit this on 2026-12-16), so the SLES overlay now replaces `omarchy-migrate` with
+  the gated version and reads `migrations-sles.tsv` first: only two SLES differences for now
+  (Papers → twbox; no FaceTime HD/T2), everything else falls back to the shared decisions.
+  `omageeko-update` runs `omarchy-migrate` after the layer deploys and lists pending ones in
+  `--check`.
+- **Package management.** `omarchy-pkg-add` takes the 4.6 deferred-queue semantics
+  (`OMARCHY_PKG_DEFER`/`OMARCHY_PKG_QUEUE_FILE`) and `pkg.sh` learns the `mise:` target; the two
+  4.6 theme-media packages map to `@none` (their media ships in the omageeko tree).
+- **New desktop apps (layer 02 host RPMs).** qtengine, omarchy-screensaver, omaview, plain and the
+  local-model apps (omarchy-local-ai, fantasi, flowtunes). The screensaver spec is adapted to
+  install at `/usr/lib/omarchy-screensaver/` (upstream execs that path; `%{_libdir}` is
+  `/usr/lib64` here) and qtengine to require `kf6-extra-cmake-modules` (SLES name for ECM).
+- **Theme media encode.** The pinned 2026.12 intros/loops were checked: none exceeds H.264 level
+  5.1 / 36456 macroblocks, so the spec's `libx264` re-encode branch does not run and SLES's
+  ffmpeg (openh264 only) is not needed. A future media bump that does trigger it needs a
+  Tumbleweed/libx264 build step; note it then.
+- **Hyprland stays 0.57.2.** Micro verified the 4.6 config against it; only the two 3-finger
+  left/right default gestures need unsetting before the host profile's carousel (done in both
+  `sles/hosts/*/home/.config/hypr/input.lua`).
+- Next: build layers 02/03 (`--build-only`), one host snapshot + reboot, then layer 03 user and
+  04 (no user reset: `user-provisioned` already exists) and a live check of SDDM, shell, theme,
+  lock/screensaver, omaview/plain and `omarchy pkg add`.

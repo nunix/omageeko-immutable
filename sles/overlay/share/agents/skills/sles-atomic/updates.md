@@ -6,11 +6,16 @@
 |---|---|---|
 | host | `transactional-update up`: SLES updates into a new snapshot | yes, to activate |
 | omageeko | the SLES layers from `~/omageeko-immutable`: Hyprland stack (01b), built RPMs (02), userland Omarchy tree (03), hardware (05) | only if a host package changed |
+| migrations | Omarchy's 4.6 migrations, gated by `~/.local/share/omageeko/migrations.tsv` + `migrations-sles.tsv` (Arch-only ones marked done, not run) | no |
 | apps | mise tools, per-user Flathub apps, Tumbleweed and Arch boxes | no |
 
-`omageeko-update --check` lists what's pending and changes nothing. Bumping Omarchy itself:
-`omageeko/` submodule pin (`upstream.lock`) moves in the main repo first, then here; layers 01b
-and 03 rebuild what changed; publish the new binaries with `sles/tools/publish-repo` (see source.md).
+`omageeko-update --check` lists what's pending and changes nothing, including the migrations still
+pending (`omarchy-migrate --pending`). The apply run calls `omarchy-migrate` after layer 03; it
+reads the SLES decisions first, so Arch-only scripts are marked done instead of killing the queue.
+Bumping Omarchy itself: the `omageeko/` submodule pin (`upstream.lock`) moves in the main repo
+first, then here; layers 01b and 03 rebuild what changed; publish the new binaries with
+`sles/tools/publish-repo` (see source.md). 4.6's greetd + splash login stack is **not** adopted:
+SDDM stays (D-1), the vendored greeter theme is frozen and `omarchy-theme-set-splash` is a no-op.
 
 ## transactional-update facts
 

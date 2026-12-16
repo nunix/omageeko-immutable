@@ -20,6 +20,10 @@ install. Everything below is a plan: no code from it exists yet unless marked �
 > (`/var/lib/omageeko` ownership on a pristine machine, §9 run 4). R9 user checklist pending, then bare metal.
 > **Run 5 (2026-11-15, `sles16.1-run5`): passed first try, no fixes**, with the greeter hold (§9 run 5).
 > **Run 8 (2026-11-15): passed in one go with the final code** (Brave, layer 05, ThinkPad profile, skills; §9 run 8). Next: bare metal.
+> **2026-12-16: Omarchy 4.6 port (repo side).** The submodule moves to v4.6.0; SDDM stays (D-1),
+> the login/splash stack is stubbed, the 4.6 apps are added to layer 02 and migrations are gated
+> with a SLES override. Not deployed yet: build first, then one snapshot + reboot, then the
+> userland redeploy (see `layers/03-omarchy/NOTES.md`, 2026-12-16).
 
 Read first: `sles/README.md`, `docs/sles16-immutable-assessment.md`, each layer's `NOTES.md`.
 
