@@ -20,6 +20,14 @@ source "$OMAGEEKO_SLES/lib/userland.sh"
 LAYER_DIR="$OMAGEEKO_SLES/layers/03-omarchy"
 
 parse_phase "$@"
+mode=install
+case "${ARGS[0]:-}" in
+  --check) mode=check ;;
+  --build-only) mode=build ;;
+  "") ;;
+  *) die "Unknown option: ${ARGS[0]}" ;;
+esac
+[[ $PHASE == user && $mode != install ]] && die "--$mode is a system-phase option"
 
 require_sles_immutable
 ensure_local_repo
@@ -30,7 +38,12 @@ ensure_repo_registered
 if [[ $PHASE != user ]]; then
   # Spec inputs (commit from upstream.lock, pkgmap.tsv), as on Tumbleweed
   bash "$OMAGEEKO_ROOT/packages/omageeko/prepare.sh"
+  if [[ $mode == check ]]; then
+    build_lock 03 "$LAYER_DIR" "$LAYER_DIR/build.lock" check
+    exit
+  fi
   build_lock 03 "$LAYER_DIR" "$LAYER_DIR/build.lock"
+  [[ $mode == build ]] && exit 0
   # SDDM (layer 00): Omarchy's greeter config + theme come with omageeko-sles-sddm
   if [[ $(target_dm) == sddm ]]; then
     install_from_repo 03 omageeko-sles omageeko-sles-sddm

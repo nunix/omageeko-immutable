@@ -10,15 +10,16 @@ v=$(rpm -q --qf '%{VERSION}-%{RELEASE}' omageeko-sles 2>/dev/null) && ok "omagee
 [[ -f /etc/pam.d/omarchy-lock-password ]] && ok "lock PAM" || bad "lock PAM missing"
 if [[ $(target_dm running) == sddm ]]; then
   rpm -q omageeko-sles-sddm &>/dev/null && ok "omageeko-sles-sddm (Omarchy greeter + theme)" || bad "omageeko-sles-sddm not installed"
-  # vendored copy vs the userland tree (drift after an upstream bump). Main.qml is compared in
-  # the checkout: the installed one carries omageeko's fingerprint patch.
-  for f in omarchy/Main.qml hyprland.lua; do
-    up="$OMARCHY_USER_PATH/default/sddm/$f"
-    mine="/usr/share/sddm/${f/omarchy\//themes/omarchy/}"
-    [[ $f == omarchy/Main.qml ]] && mine="$OMAGEEKO_SLES/../packages/omageeko-sles/sddm/$f"
-    [[ ! -f $up ]] || cmp -s "$up" "$mine" && ok "SDDM $f matches upstream" ||
-      bad "SDDM $f differs from upstream: refresh packages/omageeko-sles/sddm/"
+  # Upstream 4.6 dropped default/sddm/* (greetd + splash); D-1 keeps SDDM, so the
+  # theme is a frozen vendored copy and there is no upstream file to compare with.
+  # Check the install and the omageeko fingerprint patch instead.
+  for f in /usr/share/sddm/themes/omarchy/Main.qml /usr/share/sddm/themes/omarchy/theme.conf \
+           /usr/share/sddm/hyprland.lua /etc/sddm.conf.d/10-omarchy.conf; do
+    [[ -f $f ]] && ok "SDDM $f" || bad "SDDM file missing: $f"
   done
+  grep -q 'fingerprintReady' /usr/share/sddm/themes/omarchy/Main.qml &&
+    ok "SDDM theme carries the fingerprint login patch" ||
+    bad "SDDM theme is missing omageeko's fingerprint patch (packages/omageeko-sles/sddm)"
 fi
 for p in omageeko omageeko-settings omageeko-session; do
   rpm -q "$p" &>/dev/null && bad "$p is installed on the host (option B keeps it in userland)"
@@ -45,4 +46,19 @@ ldd "$GHOSTTY_HOME/bin/ghostty" | grep -qE "libadwaita-1\.so\.0 => $GHOSTTY_HOME
 rpm -q ghostty &>/dev/null && bad "ghostty RPM installed on the host (it belongs in userland)"
 [[ -f $HOME/.local/share/applications/com.mitchellh.ghostty.desktop ]] && ok "Ghostty desktop entry" || bad "Ghostty desktop entry missing"
 [[ -f $HOME/.terminfo/x/xterm-ghostty || -f $HOME/.terminfo/78/xterm-ghostty ]] && ok "terminfo xterm-ghostty" || bad "terminfo xterm-ghostty missing"
+# 4.6 migration gate: the overlay replacement honours the shared decisions and
+# the SLES overrides; an unpatched omarchy-migrate would run Arch-only scripts.
+[[ -x $OMARCHY_USER_PATH/bin/omarchy-migrate ]] && ok "omarchy-migrate overlay" || bad "omarchy-migrate overlay missing"
+[[ -f $OMAGEEKO_USER_DATA/migrations.tsv && -f $OMAGEEKO_USER_DATA/migrations-sles.tsv ]] &&
+  ok "migration decisions (shared + SLES)" || bad "migration decisions missing in $OMAGEEKO_USER_DATA"
+grep -q 'omageeko-sles' "$OMARCHY_USER_PATH/bin/omarchy-theme-set-splash" &&
+  ok "4.6 splash command stubbed (SDDM + GRUB/Plymouth)" ||
+  bad "omarchy-theme-set-splash is not the SLES stub"
+# 4.6 desktop apps the shell and the default mimeapps call.
+for p in qtengine omarchy-screensaver; do
+  rpm -q "$p" &>/dev/null && ok "host app: $p" || bad "host app missing: $p (sles layer 02)"
+done
+for p in omaview plain; do
+  rpm -q "$p" &>/dev/null && ok "host app: $p" || bad "host app missing: $p (sles layer 02)"
+done
 exit $fail

@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# omarchy:summary=Apply the current theme colors to the boot splash and login screen
+# omageeko-sles: upstream 4.6 colors the systemd-stub boot splash (ESP credentials)
+# and the greetd login screen. This target boots with GRUB2 + Plymouth and logs in
+# with SDDM (D-1), so there is nothing to write here; the theme still colors
+# Plymouth through the packaged theme. Silent on purpose: omarchy-theme-set calls
+# this on every switch.
+
+exit 0
