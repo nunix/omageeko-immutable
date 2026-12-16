@@ -101,6 +101,11 @@ deploy_omarchy_tree() {
   # Packaged bin/ holds symlinks to /usr/bin; userland needs the real scripts, since
   # omarchy-security-functions trusts only $OMARCHY_PATH/bin/<cmd> outside /usr/bin
   find "$new/bin" -maxdepth 1 -type l -delete
+  # The RPM's /usr/share/omarchy/bin/* are symlinks to /usr/bin; the plain
+  # dispatcher is a regular file and must be copied too (the -* glob misses it).
+  for f in "$stage"/usr/bin/omarchy "$stage"/usr/bin/omageeko; do
+    [[ -e $f ]] && cp -a --no-preserve=context,xattr "$f" "$new/bin/"
+  done
   cp -a --no-preserve=context,xattr "$stage"/usr/bin/omarchy-* "$stage"/usr/bin/omageeko-* "$new/bin/"
   # Backports from upstream edge (sles/overlay/patches): tree-* on the tree,
   # config-* on its config/ (skel/.config gets them below)
