@@ -59,6 +59,7 @@ migration_decision() {
     decision=$(awk -F'\t' -v n="$1" '!/^#/ && $1 == n { print $2; exit }' "$file")
     [[ -n $decision ]] && { printf '%s\n' "$decision"; return 0; }
   done
+  return 0
 }
 
 migration_entries() {
