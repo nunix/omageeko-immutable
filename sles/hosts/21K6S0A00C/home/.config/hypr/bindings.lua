@@ -54,9 +54,12 @@ o.bind("SUPER + backslash", "Even out window splits", "omarchy-hyprland-window-e
 -- Moved off Super + Shift + K (now Kit) and over Omarchy's Herdr keybindings menu
 o.rebind("SUPER + CTRL + K", "Restart shell", "omarchy-restart-shell")
 
--- Kit (Knowledge Inference Tool) in a terminal; pressing the key again focuses
--- the running window instead of starting a second one
-o.bind("SUPER + SHIFT + K", "Kit", { tui = "kit", focus = true })
+-- Kit (Knowledge Inference Tool) in a badged terminal (agent-window); pressing
+-- the key again focuses the running window instead of starting a second one
+o.bind("SUPER + SHIFT + K", "Kit", "agent-window --focus kit")
+
+-- OpenCode on the local Qwen4 server, badged like Kit; replaces Obsidian's key
+o.rebind("SUPER + SHIFT + O", "OpenCode (Qwen4)", "agent-window --focus opencode")
 
 -- omageeko (21K6S0A00C): clipboard history (Omarchy's themed clipboard panel,
 -- also on Super+Ctrl+V and the bar's clipboard icon): pick an entry to paste it
@@ -73,7 +76,12 @@ if o.dictation_installed and o.dictation_installed() then
   o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop")
 end
 
--- Swap the default agent (Claude) and ChatGPT: the agent is used more, so it
--- gets the easier Super + Shift + A
-o.rebind("SUPER + SHIFT + A", "Agent", "omarchy-agent --pick")
+-- Swap the default agent key and ChatGPT: the agent is used more, so it gets
+-- the easier Super + Shift + A and launches whatever `omarchy default agent`
+-- names; ChatGPT moves to the old agent key
+o.rebind("SUPER + SHIFT + A", "Agent", "omarchy-agent")
 o.rebind("SUPER + SHIFT + CTRL + A", "ChatGPT", { webapp = "https://chatgpt.com" })
+
+-- Rex: the Linux build is server + CLI; open (or focus) the Rex console
+-- in a terminal. Same command as the Rex menu/app entry.
+o.bind("SUPER + SHIFT + R", "Rex", "omarchy-launch-or-focus-tui --app-id=org.omarchy.rex-launch /home/nunix/.local/bin/rex-launch")
