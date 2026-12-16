@@ -193,6 +193,21 @@ deploy_user_integration() {
   [[ -f $cfg/fastfetch/config.jsonc ]] || install -Dm644 "$stage/etc/fastfetch/config.jsonc" "$cfg/fastfetch/config.jsonc"
   rewrite_paths "$cfg/mise/conf.d" "$cfg/fastfetch"
 
+  # 4.6 first-run user units (upstream install/user/first-run/enable-user-units.sh).
+  # Enabling here as well means a redeploy, which is what omageeko-update does,
+  # picks up units added by a bump; otherwise the migrated user never sees them
+  # (the clock-resync migration is marked done by omageeko's decisions, so it
+  # does not enable the timer itself). Best effort: without a live user manager
+  # the first login's first-run enables them.
+  local unit
+  for unit in bt-agent.service owed.service omarchy-recover-internal-monitor.service \
+              omarchy-sleep-lock.service omarchy-migrate-notify.service omarchy-boot-notify.service \
+              omarchy-fcitx5.service omarchy-crash-watch.service omarchy-clock-resync.timer; do
+    [[ -f $cfg/systemd/user/$unit ]] || continue
+    systemctl --user enable --no-reload "$unit" >/dev/null 2>&1 ||
+      log "could not enable $unit yet; the next login's first-run enables it"
+  done
+
   systemctl --user daemon-reload 2>/dev/null || true
   fc-cache -f >/dev/null 2>&1 || true
 }
