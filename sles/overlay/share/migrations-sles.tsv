@@ -19,3 +19,31 @@
 # hosts are a ThinkPad (21K6S0A00C) and KVM guests; no FaceTime HD hardware, and
 # the T2 path belongs to omageeko-micro.
 1795284903.sh	skip	no FaceTime HD / T2 hardware on the SLES hosts; layer 05 owns T2 on omageeko-micro
+#
+# 1794855305: raises amdgpu's GTT cap via the Limine/systemd-boot cmdline and
+# `omarchy-boot-rebuild`. SLES boots GRUB2 (omarchy-boot-backend prints none),
+# so the migration wrote an unused /etc/limine-entry-tool.d file and failed on
+# `sudo omarchy-boot-rebuild: command not found`; keep the kernel default here
+# until a SLES grub cmdline adapter exists.
+1794855305.sh	skip	SLES boots GRUB2, not Limine/systemd-boot; no boot-cmdline adapter for this host, keeps kernel default amdgpu GTT cap
+#
+# User systemd drop-ins: layer 03 maps the omageeko-settings /usr/lib/systemd/user
+# files into ~/.config/systemd/user (not /etc/systemd/user), so these gates check
+# an Arch path while the settings are already deployed by the layer.
+1795538865.sh	patched	session.slice.d/10-omarchy.conf is deployed to ~/.config/systemd/user by layer 03; the migration only gates on /etc/systemd/user and runs daemon-reload (already done in deploy)
+1795600968.sh	patched	app-models.slice + omarchy-agent-local-model-.service.d/10-omarchy.conf are deployed to ~/.config/systemd/user by layer 03; the migration only gates on /etc/systemd/user and runs daemon-reload (already done in deploy)
+#
+# System-wide /etc drop-ins belong to omageeko-system (layer 08), which is
+# deferred on SLES Immutable (needs scx; host settings live in snapshots).
+1795719018.sh	skip	omageeko-system /etc/systemd/logind.conf.d lid drop-in is not deployed on SLES (layer 08 deferred); host logind config stays in the snapshot
+1795770783.sh	skip	omageeko-system /etc/tmpfiles.d power-profiles drop-in is not deployed on SLES (layer 08 deferred)
+1795775300.sh	skip	omageeko-system /etc/sysctl.d NMI watchdog drop-in is not deployed on SLES (layer 08 deferred)
+1795784791.sh	skip	omageeko-system /etc/tmpfiles.d THP + /etc/systemd/journald.conf.d drop-ins are not deployed on SLES (layer 08 deferred)
+1795944847.sh	skip	omageeko-system /etc/sysctl.d desktop + /etc/tmpfiles.d THP drop-ins are not deployed on SLES (layer 08 deferred)
+1795944906.sh	skip	omageeko-system /etc/udev/rules.d NVMe tuning rule is not deployed on SLES (layer 08 deferred)
+#
+# gh stays a mise userland tool on SLES (no github-cli host package); these
+# migrations assume Arch moved gh to a package and strip the mise path from
+# git's credential helpers when the shim is not active.
+1795618765.sh	skip	gh stays a mise userland tool on SLES, not the Arch github-cli package; keep git's mise gh credential helper
+1795743653.sh	skip	gh stays a mise userland tool on SLES; the mise shim is valid, keep its git credential helper

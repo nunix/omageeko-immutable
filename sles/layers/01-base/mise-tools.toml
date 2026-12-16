@@ -20,6 +20,9 @@ tree-sitter = "latest"
 yt-dlp = "latest"
 # Omarchy autostarts `herdr server` (terminal workspace server; native on TW, layer 06)
 herdr = "latest"
+# gh is a userland mise tool on SLES (no github-cli host package); 4.6 dropped
+# it from Omarchy's default mise declarations, so keep it in the SLES base set.
+gh = "latest"
 # kit, the AI coding agent harness (mark3labs/kit). Userland on purpose: it is a pure
 # user CLI (no kernel/PAM/udev/greeter), and SLES 16.1's own package lags far behind
 # (0.107.0: no extension API for MCP or tool renderers). The OBS package
