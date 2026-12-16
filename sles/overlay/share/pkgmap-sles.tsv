@@ -8,3 +8,5 @@ kit	@cmd:kit	mise + wrapper (sles layer 01)
 chromium	@cmd:chromium	Flathub --user + shim (sles layer 01)
 brave-bin	@cmd:brave	Flathub --user + shim (sles layer 01)
 omasnap	@cmd:omasnap	host RPM (sles layer 02)
+omarchy-themes-intros	@none	media shipped in the omageeko tree (spec Source2), deployed by layer 03; no host omageeko RPM on SLES
+omarchy-themes-loops	@none	media shipped in the omageeko tree (spec Source3), deployed by layer 03; no host omageeko RPM on SLES
