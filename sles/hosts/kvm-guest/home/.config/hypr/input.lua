@@ -69,5 +69,9 @@ hl.config({
 
 -- 3-finger swipes run the same workspace carousel as the MX thumb wheel.
 -- Reversed on purpose: content follows the fingers, as on macOS.
+-- omageeko: 4.6 ships default left/right workspace gestures that shadow these;
+-- unset them first (per-gesture override documented in default/hypr/gestures.lua).
+hl.gesture({ fingers = 3, direction = "left", action = "unset" })
+hl.gesture({ fingers = 3, direction = "right", action = "unset" })
 hl.gesture({ fingers = 3, direction = "left", action = function() hl.exec_cmd("omarchy-hyprland-workspace-carousel right") end })
 hl.gesture({ fingers = 3, direction = "right", action = function() hl.exec_cmd("omarchy-hyprland-workspace-carousel left") end })
