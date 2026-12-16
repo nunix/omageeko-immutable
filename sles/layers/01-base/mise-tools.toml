@@ -28,7 +28,7 @@ herdr = "latest"
 # upstream release into ~/.local/share/mise. Pinned on purpose: `mise up`/`mise upgrade`
 # leave a pinned version alone, so a bump is an edit here plus a layer 01 user rerun —
 # kit's extension API moves, and 0.107 -> 0.141 is what the vendored extensions need.
-"github:mark3labs/kit" = "0.145.0"
+"github:mark3labs/kit" = "0.147.0"
 
 # The wrapper hands kit the Helmcode key from ~/helmcode.apikey (only kit sees it,
 # unlike the old ~/.local/bin/kit which did the same by hand). Deployed by this layer.
