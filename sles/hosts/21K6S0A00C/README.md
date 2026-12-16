@@ -20,7 +20,7 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   on 2026-12-02), so the C27G7 and the G9's DP half are matched by `desc:` (make, model,
   serial). Both G9 halves share one description: the HDMI-A-1 name rule comes after the
   G9 `desc:` rule and wins for the HDMI half, as Hyprland applies the last matching rule.
-  Per-monitor workspace blocks (`~/.local/state/omarchy/monitor-workspaces`) can't tell
+  Per-monitor workspace blocks (`~/.local/state/omarchy/monitors/workspaces`) can't tell
   the G9 halves apart either: the one whose connector sorts first (the DP half) gets the
   plain identity, the HDMI half `... #2`. If the middle and right screens show each
   other's workspaces, swap those two block numbers in that file, move the workspaces
