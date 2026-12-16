@@ -1,9 +1,11 @@
 #!/bin/bash
 # SLES layer 02 - build RPMs
 # Desktop-critical software SLES doesn't ship (quickshell, owe/owe-lockfeed, the
-# titlebars plugin, the screen-share picker, ttfx), built in the shared SLES
-# builder from omageeko's own specs (packages/<name>), plus the two pool packages
-# SLES lacks to build them. Installed in one transactional-update snapshot.
+# titlebars plugin, the screen-share picker, ttfx, folio, omasnap, and the Omarchy
+# 4.6 apps: qtengine, the screensaver, omaview, plain and the local-model apps),
+# built in the shared SLES builder from omageeko's own specs (packages/<name>),
+# plus the two pool packages SLES lacks to build them. Installed in one
+# transactional-update snapshot.
 # Fonts and the Omarchy tree are NOT here: layer 03 puts them in userland.
 #
 # Usage: install.sh [--check | --build-only] [--phase system|user|all]  (user = nothing to do)
@@ -12,7 +14,8 @@
 source "$(dirname "$(readlink -f "$0")")/../../lib/common.sh"
 
 LAYER_DIR="$OMAGEEKO_SLES/layers/02-build-rpms"
-INSTALL=(quickshell owe owe-lockfeed omarchy-hyprland-titlebars hyprland-preview-share-picker ttfx folio omasnap)
+INSTALL=(quickshell owe owe-lockfeed omarchy-hyprland-titlebars hyprland-preview-share-picker ttfx folio omasnap
+         qtengine omarchy-screensaver omaview plain omarchy-local-ai fantasi flowtunes)
 
 parse_phase "$@"
 [[ $PHASE == user ]] && { log "Layer 02 has no user part"; exit 0; }
