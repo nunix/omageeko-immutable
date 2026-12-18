@@ -1,5 +1,16 @@
 # SLES layer 05 — notes
 
+## 2026-12-18: project host files under `etc/` from the profile
+- Added `sles/hosts/<profile>/etc/` to the system phase (installed inside the transaction with
+  a heredoc, skipped when `target_root`'s copy already matches; `verify.sh` checks equality).
+- First use: profile `21K6S0A00C` ships `etc/modprobe.d/omarchy-toprow.conf` (`hid_apple
+  fnmode=2`) for the external AULA-S75Pro Bluetooth keyboard. It presents as an Apple keyboard
+  (`05AC:024F`), so `hid_apple` binds and its default `fnmode=3` (auto) remaps F1-F12 to Apple
+  media keys. Live test: `echo 2 | sudo tee /sys/module/hid_apple/parameters/fnmode` works
+  immediately; `hid_apple` is autoloaded on BT connect, not from initrd, so no boot-image rebuild
+  is needed on SLES (GRUB2; `omarchy-boot-rebuild` has no backend anyway — use
+  `omarchy-device-keyboard-toprow fnkeys --no-rebuild`).
+
 ## 2026-12-15: iPhone plugged in before layer 05 ran never tethers
 - `usbmuxd.service` has no `[Install]` section: it cannot be enabled, it only starts
   from the udev rule on `ACTION=add` (which also writes `bConfigurationValue=0`).

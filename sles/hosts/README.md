@@ -8,6 +8,7 @@
 | `home/…` | layer 04 | copied into `$HOME` with `install`; a differing target is first saved as `<file>.bak.<epoch>` |
 | `theme`, `terminal`, `browser` | layer 04 | one word each: `omarchy-theme-set`, the default terminal, Omarchy's name for the browser |
 | `host.packages` | layer 05, system (one snapshot) | host RPMs that machine's hardware needs; also switches on the fingerprint greeter branch |
+| `etc/…` | layer 05, system (one transaction) | host `/etc` files for that machine's hardware (e.g. `etc/modprobe.d/omarchy-toprow.conf`); `verify` checks they match |
 | `README.md` | humans and agents | what this profile assumes and why |
 
 Selection (`sles/install.sh`): `--profile <name>` > `$OMAGEEKO_HOST_PROFILE` > the machine's

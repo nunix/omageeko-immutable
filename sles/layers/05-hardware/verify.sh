@@ -4,7 +4,8 @@ source "$(dirname "$(readlink -f "$0")")/../../lib/common.sh"
 set +e
 fail=0; ok() { printf '  \e[32mok\e[0m   %s\n' "$1"; }; bad() { printf '  \e[31mFAIL\e[0m %s\n' "$1"; fail=1; }
 PROFILE="${OMAGEEKO_HOST_PROFILE:-kvm-guest}"
-HOST_PACKAGES="$OMAGEEKO_SLES/hosts/$PROFILE/host.packages"
+PROFILE_ROOT=$(profile_dir "$PROFILE") || PROFILE_ROOT="$OMAGEEKO_SLES/hosts/$PROFILE"
+HOST_PACKAGES="$PROFILE_ROOT/host.packages"
 if systemd-detect-virt -q && [[ ! -f $HOST_PACKAGES ]]; then
   ok "virtual machine with profile $PROFILE: no hardware layer"
   exit 0
@@ -14,6 +15,12 @@ if [[ -f $HOST_PACKAGES ]]; then
   while read -r p; do
     rpm -q --whatprovides "$p" &>/dev/null && ok "host package $p" || bad "host package $p missing"
   done < <(grep -vE '^[[:space:]]*(#|$)' "$HOST_PACKAGES")
+fi
+if [[ -d $PROFILE_ROOT/etc ]]; then
+  while IFS= read -r -d '' f; do
+    rel=${f#"$PROFILE_ROOT/etc"/}
+    cmp -s "$f" "/etc/$rel" && ok "host profile /etc/$rel" || bad "host profile /etc/$rel differs"
+  done < <(find "$PROFILE_ROOT/etc" -type f -print0 | sort -z)
 fi
 for p in usbmuxd imobiledevice-tools; do
   rpm -q "$p" &>/dev/null && ok "iPhone tethering: $p" || bad "iPhone tethering: $p missing"

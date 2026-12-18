@@ -23,6 +23,8 @@ PROFILE="${OMAGEEKO_HOST_PROFILE:-kvm-guest}"
 # External profile root (OMAGEEKO_HOSTS_DIR) first, then sles/hosts (lib/common.sh: profile_dir)
 PROFILE_ROOT=$(profile_dir "$PROFILE") || PROFILE_ROOT="$OMAGEEKO_SLES/hosts/$PROFILE"
 HOST_PACKAGES="$PROFILE_ROOT/host.packages"
+# Host profile /etc files (hardware facts: modprobe.d options, ...) installed by the system phase
+PROFILE_ETC="$PROFILE_ROOT/etc"
 # every bare-metal profile, like omageeko's layer 05 extras
 COMMON_PACKAGES=(usbmuxd imobiledevice-tools)
 SYSTEM_UNITS=(power-profiles-daemon.service omageeko-bt-device-privacy.service omageeko-bt-device-privacy.timer)
@@ -53,6 +55,19 @@ if [[ $PHASE != user ]]; then
     log "Fingerprint login at the greeter: /etc/pam.d/sddm from omageeko-sles-sddm"
     tu_run "install -m644 $FP_PAM_SRC /etc/pam.d/sddm"
     root=$(target_root)
+  fi
+  # Host profile etc/ tree (e.g. modprobe.d options for this machine's keyboard)
+  if [[ -d $PROFILE_ETC ]]; then
+    while IFS= read -r -d '' f; do
+      rel=${f#"$PROFILE_ETC"/}
+      root=$(target_root)
+      sudo cmp -s "$f" "$root/etc/$rel" 2>/dev/null && continue
+      log "Host profile $PROFILE: /etc/$rel"
+      content=$(<"$f")
+      tu_run "install -Dm644 /dev/stdin /etc/$rel <<'OMAGEEKO_PROFILE_EOF'
+$content
+OMAGEEKO_PROFILE_EOF"
+    done < <(find "$PROFILE_ETC" -type f -print0 | sort -z)
   fi
   todo=()
   for u in "${SYSTEM_UNITS[@]}"; do

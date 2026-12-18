@@ -57,6 +57,12 @@ I2C access, G9 wake kick, Bluetooth LE Device Privacy Mode) and `bluez-tools`
 (`bt-agent`, the pairing agent Omarchy's `bt-agent.service` runs); power-profiles-daemon
 and the BLE privacy timer enabled.
 
+- `etc/modprobe.d/omarchy-toprow.conf`: external AULA-S75Pro Bluetooth keyboard identifies as
+  an Apple keyboard (`05AC:024F`), so `hid_apple` applies Apple's media-key F-row by default
+  (`fnmode=3`). `fnmode=2` makes the top row send F1-F12 and Fn the media keys. Same file
+  `omarchy-device-keyboard-toprow fnkeys` writes (run it with `--no-rebuild`: SLES boots GRUB2,
+  `omarchy-boot-rebuild` has no backend; `hid_apple` loads on BT connect after `/etc` is mounted).
+
 Manual after the install: fingerprint enrollment (`omarchy-setup-security-fingerprint`; on a
 reinstall first `sles/tools/fprint-clear-storage --wipe`: the sensor keeps the old prints),
 Bluetooth pairing (MX Master / MX Keys reconnect after sleep thanks to the privacy timer).
