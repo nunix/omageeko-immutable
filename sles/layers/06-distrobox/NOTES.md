@@ -23,3 +23,12 @@ Status: **applied and verified 2026-12-01** on 21K6S0A00C (both boxes existed; l
   package's first command was exported (fixed in both helpers: `in_box ... </dev/null`).
 - Not reproduced: hand-written host wrappers (`~/.local/bin/kubectl`, `sdl-freerdp` built from source
   in the TW box, `bv-ffmpeg`), listed in the 21K6S0A00C manifest's comments.
+- 2026-12-18: `opencode-desktop` 2.6.0 (OBS request 1406967, still in review for Factory) went into
+  `omageeko-tw` from the host profile's `additional_packages`, with `opencode` explicitly (the helper
+  uses `--no-recommends`; the box CLI runs the desktop client's server and does not shadow the host
+  mise CLI). Two surprises: `zypper addrepo --refresh --gpg-auto-import-keys` still stops at the key
+  prompt under `--non-interactive` in this zypper, so the hook imports the key with `rpm --import`
+  first (as `omageeko-twbox repo_enable` does); and the published devel:tools Tumbleweed repo has
+  no `opencode-desktop` RPM (its `opencode` 2.6.0 also needs `opentui 0.9.18`, not in Tumbleweed),
+  so the hook adds devel:tools **Slowroll** (same 2.6.0 build, priority 110) as a stopgap. Drop that
+  repo/hook once Factory ships the package; the box's `opencode` stays at OSS 2.5.1 for now.
