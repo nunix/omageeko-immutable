@@ -1,0 +1,7 @@
+{
+  "title": "Restart required",
+  "tooltip": "Restart to activate snapshot #%1",
+  "body": "System snapshot #%1 is ready. Updates are staged in the background; nothing changes until you restart.",
+  "action.reboot": "Restart now",
+  "action.later": "Later"
+}

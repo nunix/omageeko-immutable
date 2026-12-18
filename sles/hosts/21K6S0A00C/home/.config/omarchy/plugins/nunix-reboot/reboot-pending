@@ -1,0 +1,18 @@
+#!/bin/bash
+# omageeko: print the pending snapshot number when a newer snapshot is the boot default.
+# Prints nothing when the booted snapshot is already the default. Always exits 0.
+# Used by the nunix.reboot bar widget (same condition as sles/lib/common.sh:reboot_pending).
+set -u
+
+rows=$(sudo -n snapper --csvout list --columns number,default,active 2>/dev/null) || exit 0
+default="" active=""
+while IFS=, read -r num def act; do
+  [[ $num == number || -z $num ]] && continue
+  [[ $def == yes ]] && default=$num
+  [[ $act == yes ]] && active=$num
+done <<<"$rows"
+
+if [[ -n $default && -n $active && $default != "$active" ]]; then
+  printf '%s\n' "$default"
+fi
+exit 0

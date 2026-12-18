@@ -7,7 +7,8 @@
 #   - SDDM as display manager (decision D-1, like upstream Omarchy); its Omarchy
 #     config and theme come with omageeko-sles-sddm (layer 03). Only when the next
 #     boot has no display manager or already uses SDDM; OMAGEEKO_DM=sddm forces it.
-#   - rebootmgr strategy off (decision D-3: omageeko-update handles updates/reboots)
+#   - rebootmgr strategy off and transactional-update REBOOT_METHOD=none (decision D-3:
+#     nightly updates are staged, reboots happen only when the user chooses)
 #   - /home onto the /var btrfs (sles/tools/move-home-to-var): SLES's default layout keeps
 #     /home on the small root btrfs with the snapshots and gives /var the rest of the disk.
 #     Staged on the first run, while /home is nearly empty; the install's reboot switches
@@ -66,6 +67,18 @@ want_rbm=$'[rebootmgr]\nstrategy=off'
 if [[ $(sudo_cat "$root/etc/rebootmgr.conf") != "$want_rbm" ]]; then
   changes+=("rebootmgr strategy off")
   script+="printf '%s\n' '[rebootmgr]' 'strategy=off' > /etc/rebootmgr.conf
+"
+fi
+# D-3 extended (2026-12-18): transactional-update.timer still stages SLE updates nightly,
+# but its unit passes 'reboot' to transactional-update, and an explicit rebootmgrctl
+# request reboots in the maintenance window even with strategy=off. REBOOT_METHOD=none
+# ignores the request; the bar's reboot widget (nunix.reboot) shows when a snapshot waits.
+want_tu=$'# omageeko: stage nightly updates, never reboot on our behalf (decision D-3).\n# The user reboots from the bar keep-watch reboot icon when a new snapshot is ready.\nREBOOT_METHOD=none'
+if [[ $(sudo_cat "$root/etc/transactional-update.conf") != "$want_tu" ]]; then
+  changes+=("transactional-update REBOOT_METHOD=none")
+  script+="install -Dm644 /dev/stdin /etc/transactional-update.conf <<'OMAGEEKO_EOF'
+$want_tu
+OMAGEEKO_EOF
 "
 fi
 # /usr/share/polkit-1/rules.d/50-default.rules ships polkit._suse_admin_groups = [] (the

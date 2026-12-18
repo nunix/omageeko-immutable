@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.reboot",
+  "name": "Reboot required",
+  "version": "1.0.0",
+  "author": "nunix",
+  "description": "Shows a restart icon when a staged system snapshot is waiting; you choose when to reboot",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Reboot required",
+    "description": "A restart icon appears when a new system snapshot is ready. Click to restart now or later.",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

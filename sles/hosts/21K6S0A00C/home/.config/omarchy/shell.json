@@ -17,6 +17,9 @@
       ],
       "centerEnd": [
         {
+          "id": "nunix.reboot"
+        },
+        {
           "cities": [
             {
               "name": "Zurich",
@@ -53,9 +56,6 @@
         },
         {
           "id": "omageeko.session-restore"
-        },
-        {
-          "id": "omarchy.system-update"
         }
       ],
       "left": [

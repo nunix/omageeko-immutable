@@ -18,7 +18,10 @@ it implicitly with `kde_plasma`/`x11`/`fonts`:
    `start-hyprland` with `/usr/share/sddm/hyprland.lua`, theme `omarchy`) is the
    `omageeko-sles-sddm` subpackage, which layer 03 installs after building it. Only when the next
    boot has no display manager or already uses SDDM (`OMAGEEKO_DM=sddm` forces the switch).
-3. `graphical.target` default; rebootmgr `strategy=off` in `/etc/rebootmgr.conf` (decision D-3).
+3. `graphical.target` default; rebootmgr `strategy=off` in `/etc/rebootmgr.conf` and
+   `REBOOT_METHOD=none` in `/etc/transactional-update.conf` (decision D-3): nightly
+   `transactional-update.timer` stages SLE updates, but reboots happen only when the user
+   chooses (the bar's `nunix.reboot` widget shows a restart icon when a snapshot waits).
 
 All of it goes into the pending snapshot (`tu_run`, continued by layers 01–03). Nothing changes
 when the next boot already matches.

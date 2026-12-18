@@ -26,6 +26,15 @@ Written 2026-11-14 for the minimal-VM install (`sles16.1-min`, 192.168.122.79).
   `greetd-gtkgreet-xfce-wayland` with cage + wlroots unless `greetd-branding-upstream` was named.)
 - rebootmgr default (`/usr/share/rebootmgr/rebootmgr.conf`): best-effort, 03:30 window. Overridden
   by `/etc/rebootmgr.conf` with `strategy=off`.
+- 2026-12-18: `strategy=off` was not enough. `transactional-update.service` (daily timer, 00:00-02:00
+  random delay) runs `transactional-update cleanup up reboot`, which calls `rebootmgrctl` directly;
+  rebootmgr still honors that explicit request and reboots/soft-reboots at 04:29:43 (default window),
+  leaving SDDM at the login prompt. Reboots had happened Nov 21, Nov 26, Dec 1, Dec 12, Dec 17 (soft)
+  and Dec 18 (kernel 6.12.0-160100.10.1). Fix: `/etc/transactional-update.conf` `REBOOT_METHOD=none`
+  (Aeon-style: updates still stage nightly, user decides when to reboot); `/etc` is merged into the
+  running system, so this takes effect without a snapshot. The `nunix.reboot` bar widget (host profile
+  21K6S0A00C) checks whether the snapper default snapshot differs from the booted one and shows a
+  restart icon beside the clock.
 - Pulled in as dependencies anyway: `spice-vdagent` (by something in the GTK stack), `xkeyboard-config`.
 - First run: `omarchy-provision-user` failed with 127 on `update-desktop-database`
   (`omarchy-refresh-applications`). Added `desktop-file-utils`, and `pkexec` (11 Omarchy scripts;

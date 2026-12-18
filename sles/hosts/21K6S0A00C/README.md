@@ -40,6 +40,10 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   (per-widget `show*` toggles live inline in the shell.json entry); click opens a pane with
   sparklines, meters, temperature (k10temp/amdgpu/nvme), disk, battery, a left/middle/right
   position picker and the bar-icon tiles.
+- `omarchy/plugins/nunix-reboot`: reboot indicator (id `nunix.reboot`, next to the clock). Runs
+  `reboot-pending` (snapper default snapshot != booted snapshot) and shows a restart icon while a
+  staged SLE update is waiting; click -> Restart now / Later. Pairs with layer 00's
+  `/etc/transactional-update.conf` `REBOOT_METHOD=none`, so nightly updates stage but never reboot.
 - `omarchy/plugins/nunix-meet`: Google Meet bar widget (id `nunix.meet`). Left click opens
   `meet.google.com/new` as a Brave web app, reads the meeting code from the window title and
   copies the link (browser's Google session, no OAuth). Right click: window position

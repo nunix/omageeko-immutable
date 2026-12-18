@@ -38,7 +38,10 @@ sudo transactional-update rollback <n>   # set snapshot n as the next boot's roo
 ```
 - To undo a bad update: reboot, pick the previous snapshot in the boot menu, check it works, then
   `sudo transactional-update rollback`, reboot.
-- rebootmgr is off (layer 00): reboots happen when the user decides.
+- rebootmgr is off and transactional-update has `REBOOT_METHOD=none` (layer 00): the nightly
+  `transactional-update.timer` still stages SLE updates into a snapshot, but reboots happen when the
+  user decides. The bar's `nunix.reboot` widget (next to the clock) shows a restart icon while the
+  default snapshot differs from the booted one; click it -> Restart now, or reboot in your own time.
 
 ## Is a reboot needed?
 

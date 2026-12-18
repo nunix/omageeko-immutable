@@ -20,6 +20,7 @@ if [[ $dm == sddm ]]; then
   [[ $(stat -c %C /usr/bin/sddm 2>/dev/null) == *:xdm_exec_t:* ]] && ok "sddm labelled xdm_exec_t (SELinux)" || bad "sddm label: $(stat -c %C /usr/bin/sddm)"
 fi
 grep -qx 'strategy=off' /etc/rebootmgr.conf 2>/dev/null && ok "rebootmgr strategy off" || bad "rebootmgr strategy not off"
+grep -qx 'REBOOT_METHOD=none' /etc/transactional-update.conf 2>/dev/null && ok "transactional-update never auto-reboots (REBOOT_METHOD=none)" || bad "transactional-update REBOOT_METHOD is not none: nightly updates can reboot the machine"
 # Without this rule the only admin identity polkit accepts is unix-user:0 (50-default.rules ships an
 # empty admin group list) and root's password is locked: every auth_admin prompt fails.
 if sudo grep -qs "isInGroup('wheel')" /etc/polkit-1/rules.d/49-omageeko-wheel-admin.rules; then
