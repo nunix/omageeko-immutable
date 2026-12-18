@@ -1,0 +1,4 @@
+#!/bin/bash
+# Omarchy theme-set hook: repaint every Rex terminal in the new theme.
+# Called as: <hook> <theme-slug>
+exec "$HOME/.local/bin/rex-omarchy-theme"

@@ -1,0 +1,39 @@
+#!/bin/bash
+# Sync Rex terminal colors with the current Omarchy theme.
+# Writes a reusable set_theme JSON payload and applies it to every
+# existing terminal block on the local Rex server.
+set -u
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/rex/omarchy-theme.json"
+
+command -v omarchy-theme-color >/dev/null 2>&1 || exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+
+mkdir -p "$(dirname "$cache")"
+tmp="$(mktemp "${cache}.XXXXXX")"
+
+# omarchy-theme-color --all prints KEY<TAB>VALUE for the current theme,
+# including color0..color15, background, foreground, cursor and mode.
+omarchy-theme-color --all | jq -Rn '
+  [inputs | split("\t") | select(length == 2) | {(.[0]): .[1]}] | add as $c |
+  {
+    background: $c.background,
+    foreground: $c.foreground,
+    cursor:     $c.cursor,
+    scheme:     (if $c.mode == "light" then "light" else "dark" end),
+    palette:    [range(0;16) as $i | "\($i)=\($c["color\($i)"])"]
+  }' >"$tmp" || { rm -f "$tmp"; exit 1; }
+mv "$tmp" "$cache"
+
+# No local server, no terminal blocks to repaint. Do not autostart one.
+rex --autostart=false server status >/dev/null 2>&1 || exit 0
+
+rex --autostart=false session ls -q 2>/dev/null | while IFS= read -r sess; do
+  [ -n "$sess" ] || continue
+  rex --autostart=false block ls -s "$sess" --json 2>/dev/null |
+    jq -r '.blocks[]? | select(.creator_name == "com.superlogical.terminal") | .block_id' |
+    while IFS= read -r blk; do
+      [ -n "$blk" ] || continue
+      rex --autostart=false block call -b "$blk" set_theme @"$cache" >/dev/null 2>&1 || true
+    done
+done

@@ -1,0 +1,13 @@
+[Unit]
+Description=Apply the Omarchy theme to Rex terminal blocks
+Documentation=file:%h/Work/rex-install-sles-immutable.md
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/rex do %h/.config/rex/omarchy-theme-watch.lua --all
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,96 @@
+#!/bin/bash
+# Generate a Rex Rune theme from the current Omarchy theme, point Rex Rune at it
+# (with slight transparency), and restart a running Rex Rune window so it reloads.
+# Rex Rune reads custom themes and workspace.json only at launch, so the restart
+# is the short blink that applies the new colours live.
+set -u
+
+command -v omarchy-theme-color >/dev/null 2>&1 || exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+
+config_dir="${REX_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/rex-rune}"
+themes_dir="$config_dir/themes"
+workspace="$config_dir/workspace.json"
+theme_file="$themes_dir/omarchy.json"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+theme_name=$(cat "$state_dir/current/theme.name" 2>/dev/null || true)
+[[ -n $theme_name ]] || theme_name="current"
+
+# Stop a running client first so it cannot save its old settings over ours.
+was_running=0
+pids=$(pgrep -x rex-rune 2>/dev/null || true)
+if [[ -n $pids ]]; then
+  was_running=1
+  kill $pids 2>/dev/null || true
+  for _ in {1..40}; do
+    pgrep -x rex-rune >/dev/null 2>&1 || break
+    sleep 0.05
+  done
+  pids=$(pgrep -x rex-rune 2>/dev/null || true)
+  [[ -n $pids ]] && kill -9 $pids 2>/dev/null || true
+fi
+
+mkdir -p "$themes_dir"
+
+# Map Omarchy's semantic colours onto Rex Rune's chrome and terminal roles.
+mkdir -p "$themes_dir"
+tmp_theme="$theme_file.tmp.$$"
+if ! omarchy-theme-color --all | jq -Rn --arg name "Omarchy $theme_name" '
+  [inputs | split("\t") | select(length == 2) | {(.[0]): .[1]}] | add as $c |
+  {
+    name: $name,
+    appearance: (if $c.mode == "light" then "light" else "dark" end),
+    ground: $c.background,
+    card: $c.background,
+    sidebar: $c.dark_background,
+    popover: $c.lighter_background,
+    surface_raised: $c.lighter_background,
+    ink: $c.foreground,
+    muted: $c.muted,
+    accent: $c.accent,
+    accent2: ($c.purple // $c.magenta // $c.color5 // $c.accent),
+    live: $c.green,
+    warning: $c.yellow,
+    danger: $c.red,
+    terminal_selection: $c.selection,
+    terminal: {
+      background: $c.background,
+      foreground: $c.foreground,
+      cursor: $c.cursor,
+      cursor_text: $c.background,
+      selection_background: $c.selection,
+      selection_foreground: ($c.selection_foreground // $c.bright_foreground // $c.foreground),
+      ansi: [range(0;16) as $i | $c["color\($i)"]]
+    }
+  }' >"$tmp_theme"; then
+  rm -f "$tmp_theme"
+  exit 1
+fi
+chmod 644 "$tmp_theme"
+mv "$tmp_theme" "$theme_file"
+
+# Point Rex Rune at the generated theme (manual, so Omarchy decides light/dark)
+# and give the window a slight transparency.
+if [[ -f $workspace ]]; then
+  tmp_ws="$workspace.tmp.$$"
+  if jq --arg chrome "custom:omarchy" '
+    .chrome_theme = $chrome
+    | .match_system_appearance = false
+    | .dark_chrome_theme = $chrome
+    | .light_chrome_theme = $chrome
+    | .terminal_theme = "follow_chrome"
+    | .terminal_theme_chosen = true
+    | .interface = ((.interface // {}) | .background_opacity = 0.92)
+  ' "$workspace" >"$tmp_ws"; then
+    chmod 644 "$tmp_ws"
+    mv "$tmp_ws" "$workspace"
+  else
+    rm -f "$tmp_ws"
+  fi
+fi
+
+# Relaunch only if it was open and there is a graphical session to open into.
+if (( was_running )) && [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] &&
+  [[ -x $HOME/.local/bin/rex-rune ]]; then
+  setsid -f "$HOME/.local/bin/rex-rune" >/dev/null 2>&1 || true
+fi
