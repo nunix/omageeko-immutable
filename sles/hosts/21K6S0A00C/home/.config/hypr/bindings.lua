@@ -82,6 +82,6 @@ end
 o.rebind("SUPER + SHIFT + A", "Agent", "omarchy-agent")
 o.rebind("SUPER + SHIFT + CTRL + A", "ChatGPT", { webapp = "https://chatgpt.com" })
 
--- Rex: the Linux build is server + CLI; open (or focus) the Rex console
--- in a terminal. Same command as the Rex menu/app entry.
-o.bind("SUPER + SHIFT + R", "Rex", "omarchy-launch-or-focus-tui --app-id=org.omarchy.rex-launch /home/nunix/.local/bin/rex-launch")
+-- Rex: open (or focus) the Rex Rune terminal client (attaches to the Rex server).
+-- Same command as the Rex menu/app entry.
+o.bind("SUPER + SHIFT + R", "Rex", "omarchy-launch-or-focus dev.shuv.rex-rune -- /home/nunix/.local/bin/rex-rune")

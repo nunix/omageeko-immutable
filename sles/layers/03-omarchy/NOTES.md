@@ -52,7 +52,11 @@ Status: **applied and verified 2026-11-13**.
 - The SLES host has no `patch`; `apply_patch` runs it in the builder container.
 
 ## Ghostty (userland bundle, default terminal)
-- Rex (Superlogical) was the first choice: not possible, closed source, macOS/iOS clients only.
+- Rex (Superlogical) was the first choice: its official Linux download is server-only (closed-source
+  GUI clients are macOS/iOS/Windows; Linux app "coming soon"). On 2026-12-18 the community Linux
+  client **Rex Rune** (`shuv1337/rex-rune`, MIT) was installed in userland on host 21K6S0A00C:
+  signed user installer to `~/.local/bin/rex-rune` (v0.23.0; glibc 2.40 on SLES 16.1), attaches to
+  the official `rex` server 1.0.1. It was not made the default terminal (Ghostty stays).
 - Ghostty publishes official binaries for macOS only; on Linux distros build it. `packages/ghostty`
   builds the 1.3.1 release with official Zig 0.15.2 (SLES has 0.12), dependencies fetched by zig
   (hash-verified) and linked statically. The pool `ghostty` factory branch was still at 1.1.3.
