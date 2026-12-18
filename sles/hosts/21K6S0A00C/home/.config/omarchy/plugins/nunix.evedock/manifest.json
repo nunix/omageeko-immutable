@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.evedock",
+  "name": "EVE Ship Dock",
+  "version": "0.1.0",
+  "author": "nunix",
+  "description": "EVE Online ship HUD dock: speed is disk/network I/O, shield/armor are memory and CPU, hull is temperature, and app slots orbit the capacitor",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Dock.qml"
+  }
+}

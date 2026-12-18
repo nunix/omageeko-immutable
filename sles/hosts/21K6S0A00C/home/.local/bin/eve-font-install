@@ -1,0 +1,21 @@
+#!/bin/bash
+# Install CCP's Eve Sans Neue user-locally (not redistributed in the repos).
+# Uses ~/Work/eve-online-theme/fonts/*.otf when present, else downloads the
+# EVE client font archive. Then refreshes fontconfig and the EVE theme alias.
+set -euo pipefail
+
+DEST="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/eve-sans-neue"
+mkdir -p "$DEST"
+if compgen -G "$HOME/Work/eve-online-theme/fonts/*.otf" >/dev/null; then
+  cp -f "$HOME"/Work/eve-online-theme/fonts/*.otf "$DEST/"
+else
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL https://eve-files.com/media/1704/EVE_Sans_Neue.zip -o "$tmp/EVE_Sans_Neue.zip"
+  unzip -ojq "$tmp/EVE_Sans_Neue.zip" '*.otf' -d "$DEST"
+fi
+fc-cache -f "$DEST" >/dev/null 2>&1 || true
+if [[ "$(omarchy theme current 2>/dev/null || true)" == "Eve Online" && -x "$HOME/.config/omarchy/hooks/theme-set.d/22-eve-online-font" ]]; then
+  "$HOME/.config/omarchy/hooks/theme-set.d/22-eve-online-font" eve-online
+fi
+echo "Eve Sans Neue installed in $DEST ($(fc-list | grep -ci 'Eve Sans Neue') styles)"

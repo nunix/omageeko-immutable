@@ -1,0 +1,141 @@
+# EVE Online — Omarchy shell surfaces
+#
+# Photon UI translucency: the game's overlays sit at #cc141b20 (80%) and its
+# tooltips at #f011181d (94%); panels here use 82–90% alpha, solid enough to
+# read over bright galaxies, thin teal borders for EVE's angular chrome.
+
+[bar]
+background       = "#0a0d11"
+background-alpha = 0.82
+text             = "#cfd4d9"
+active           = "#c85555"
+scale-with-font  = true
+size-horizontal  = 26
+size-vertical    = 28
+
+[hyprland]
+active-border            = "#4c98b4"
+active-border-foreground = "#4c98b4"
+
+[controls]
+normal-color        = "#cfd4d9"
+normal-fill-alpha   = 0.04
+normal-border       = "#3d4349"
+normal-border-width = 1
+normal-border-alpha = 0.65
+
+hover-cursor-color        = "#e8edf0"
+hover-cursor-fill-alpha   = 0.08
+hover-cursor-border       = "#4c98b4"
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.70
+
+focus-color        = "#e8edf0"
+focus-fill-alpha   = 0.08
+focus-border       = "#4c98b4"
+focus-border-width = 1
+focus-border-alpha = 0.90
+
+selected-color        = "#e8edf0"
+selected-fill-alpha   = 0.20
+selected-border       = "#4c98b4"
+selected-border-width = 0
+selected-border-alpha = 0.90
+
+pressed-fill-alpha   = 0.25
+selection-fill-alpha = 0.38
+
+[spacing]
+scale = 1.0
+scale-with-font = true
+
+[font]
+base-size = 12
+
+[popups]
+background       = "#141b20"
+background-alpha = 0.88
+text             = "#cfd4d9"
+border           = "#4c98b4"
+border-alpha     = 0.85
+border-width     = 1
+
+[tooltip]
+background       = "#11181d"
+background-alpha = 0.94
+text             = "#cfd4d9"
+border           = "#4c98b4"
+border-alpha     = 0.80
+
+[notifications]
+background       = "#141b20"
+background-alpha = 0.90
+text             = "#cfd4d9"
+border           = "#4c98b4"
+border-alpha     = 0.90
+border-width     = 1
+countdown        = "#4c98b4"
+
+[launcher]
+background                = "#141b20"
+background-alpha          = 0.88
+text                      = "#cfd4d9"
+border                    = "#4c98b4"
+border-alpha              = 0.85
+border-width              = 1
+scrim                     = "#0a0d11"
+scrim-alpha               = 0.55
+selected-background       = "#4c98b4"
+selected-background-alpha = 0.18
+selected-text             = "#e8edf0"
+selected-border           = "#4c98b4"
+selected-border-alpha     = 0.85
+selected-border-width     = "0 0 1 0"
+
+[menu]
+background                = "#141b20"
+background-alpha          = 0.90
+text                      = "#cfd4d9"
+border                    = "#4c98b4"
+border-alpha              = 0.85
+border-width              = 1
+scrim                     = "#0a0d11"
+scrim-alpha               = 0.55
+selected-background       = "#4c98b4"
+selected-background-alpha = 0.18
+selected-text             = "#e8edf0"
+selected-border           = "#4c98b4"
+selected-border-alpha     = 1.0
+selected-border-width     = "0 0 0 2"
+
+[polkit]
+background       = "#141b20"
+background-alpha = 0.94
+text             = "#cfd4d9"
+text-error       = "#c85555"
+border           = "#4c98b4"
+border-error     = "#c85555"
+border-alpha     = 0.90
+scrim            = "#0a0d11"
+scrim-alpha      = 0.60
+accent           = "#4c98b4"
+
+[lock]
+background       = "#141b20"
+background-alpha = 0.84
+text             = "#cfd4d9"
+placeholder      = "#7c838a"
+text-error       = "#c85555"
+border           = "#4c98b4"
+border-active    = "#4c98b4"
+border-error     = "#c85555"
+border-alpha     = 0.90
+selection        = "#4c98b4"
+selection-alpha  = 0.40
+
+[image-picker]
+text                    = "#cfd4d9"
+selected-border         = "#4c98b4"
+selected-border-alpha   = 1.0
+unselected-border       = "#cfd4d9"
+unselected-border-alpha = 0.28

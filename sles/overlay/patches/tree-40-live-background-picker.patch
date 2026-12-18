@@ -1,0 +1,382 @@
+diff -ruN a/bin/omarchy-menu-images b/bin/omarchy-menu-images
+--- a/bin/omarchy-menu-images	2026-12-18 19:44:23.201328143 +0100
++++ b/bin/omarchy-menu-images	2026-12-18 19:44:23.211328351 +0100
+@@ -120,8 +120,8 @@
+ rows_cache_file="$cache_dir/$cache_key.rows"
+ rows_signature_file="$cache_dir/$cache_key.signature"
+ rows_fast_signature_file="$cache_dir/$cache_key.fast-signature"
+-rows_signature="v4"$'\n'
+-rows_fast_signature="v4"$'\n'
++rows_signature="v5"$'\n'
++rows_fast_signature="v5"$'\n'
+ rows_cacheable=true
+ rows_cache_hit=false
+ image_files=()
+@@ -131,8 +131,14 @@
+ 
+ # Each file's size and mtime, not just the directory's: overwriting an image in
+ # place leaves the directory untouched. One find per directory keeps it cheap.
++# loops/ and intros/ feed the live badge and preview, so they are tracked too.
+ for dir in "${image_dirs[@]}"; do
+-  [[ -d $dir ]] && rows_fast_signature+="$dir"$'\n'"$(find -L "$dir" -maxdepth 1 -type f -printf '%f:%s:%T@\n' 2>/dev/null)"$'\n'
++  if [[ -d $dir ]]; then
++    rows_fast_signature+="$dir"$'\n'"$(find -L "$dir" -maxdepth 1 -type f -printf '%f:%s:%T@\n' 2>/dev/null)"$'\n'
++    for sub in loops intros; do
++      [[ -d $dir/$sub ]] && rows_fast_signature+="$dir/$sub"$'\n'"$(find -L "$dir/$sub" -maxdepth 1 -type f -printf '%f:%s:%T@\n' 2>/dev/null)"$'\n'
++    done
++  fi
+ done
+ 
+ if [[ -f $rows_cache_file && -f $rows_fast_signature_file ]] && cmp -s "$rows_fast_signature_file" <(printf '%s' "$rows_fast_signature"); then
+@@ -142,6 +148,9 @@
+   for dir in "${image_dirs[@]}"; do
+     if [[ -d $dir ]]; then
+       rows_signature+="$dir:$(stat -Lc '%Y' "$dir")"$'\n'
++      for sub in loops intros; do
++        [[ -d $dir/$sub ]] && rows_signature+="$dir/$sub"$'\n'"$(find -L "$dir/$sub" -maxdepth 1 -type f -printf '%f:%s:%T@\n' 2>/dev/null)"$'\n'
++      done
+ 
+       while IFS= read -r -d '' entry; do
+         image=${entry%$'\t'*}
+@@ -161,6 +170,46 @@
+   [[ ${1,,} =~ \.(mp4|m4v|mov|webm|mkv|avi)$ ]]
+ }
+ 
++# A direct video is live itself; a still is live when it has a sibling loop or
++# intro. Prefer the loop because it repeats seamlessly in the picker.
++live_video_for() {
++  local image=$1 dir base stem kind ext
++
++  if is_video_path "$image"; then
++    printf '%s\n' "$image"
++    return 0
++  fi
++
++  dir=${image%/*}
++  base=${image##*/}
++  stem=${base%.*}
++  for kind in loops intros; do
++    for ext in mp4 m4v mov webm mkv avi; do
++      if [[ -f $dir/$kind/$stem.$ext ]]; then
++        printf '%s\n' "$dir/$kind/$stem.$ext"
++        return 0
++      fi
++    done
++  done
++  return 1
++}
++
++# The animated preview shares the thumbnail cache's hash namespace, so a media
++# edit invalidates both. The preview itself is generated on selection.
++live_preview_for() {
++  local media=$1 signature hash
++
++  signature=$(stat -Lc '%s:%Y' "$media" 2>/dev/null) || return 1
++  hash="${index_hashes["$media"$'\t'"$signature"]:-}"
++  if [[ -z $hash ]]; then
++    hash=$(printf '%s\t%s' "$media" "$signature" | md5sum)
++    hash=${hash%% *}
++    index_hashes["$media"$'\t'"$signature"]="$hash"
++    printf '%s\t%s\t%s\n' "$media" "$signature" "$hash" >>"$index_file"
++  fi
++  printf '%s/%s.webp\n' "$cache_dir" "$hash"
++}
++
+ generate_thumbnail() {
+   local image="$1"
+   local thumbnail="$2"
+@@ -350,10 +399,17 @@
+       rows_cacheable=false
+     fi
+ 
++    row="$image"$'\t'"$thumbnail"
++    live_video=$(live_video_for "$image" || true)
++    if [[ -n $live_video ]]; then
++      live_preview=$(live_preview_for "$live_video" || true)
++      [[ -z $live_preview ]] || row+=$'\t'"$live_video"$'\t'"$live_preview"
++    fi
++
+     if [[ -z $rows ]]; then
+-      rows="$image"$'\t'"$thumbnail"
++      rows="$row"
+     else
+-      rows+=$'\n'"$image"$'\t'"$thumbnail"
++      rows+=$'\n'"$row"
+     fi
+   done
+ 
+@@ -361,16 +417,18 @@
+ 
+   if [[ -s $pending_file || -s $pending_video_file ]]; then
+     pruned=""
+-    while IFS=$'\t' read -r row_image row_thumbnail; do
++    while IFS=$'\t' read -r row_image row_thumbnail row_live row_preview; do
+       if [[ ! -e $row_thumbnail ]]; then
+         rows_cacheable=false
+         continue
+       fi
+ 
++      row="$row_image"$'\t'"$row_thumbnail"
++      [[ -z $row_live || -z $row_preview ]] || row+=$'\t'"$row_live"$'\t'"$row_preview"
+       if [[ -z $pruned ]]; then
+-        pruned="$row_image"$'\t'"$row_thumbnail"
++        pruned="$row"
+       else
+-        pruned+=$'\n'"$row_image"$'\t'"$row_thumbnail"
++        pruned+=$'\n'"$row"
+       fi
+     done <<<"$rows"
+     rows="$pruned"
+diff -ruN a/shell/plugins/image-picker/ImagePickerModel.js b/shell/plugins/image-picker/ImagePickerModel.js
+--- a/shell/plugins/image-picker/ImagePickerModel.js	2026-12-18 19:44:23.203328184 +0100
++++ b/shell/plugins/image-picker/ImagePickerModel.js	2026-12-18 19:44:23.214328414 +0100
+@@ -58,11 +58,14 @@
+     if (seen[fileName]) continue
+     seen[fileName] = true
+ 
+-    images.push({
++    var image = {
+       filePath: path,
+       fileName: fileName,
+       thumbnailPath: columns[1] || path
+-    })
++    }
++    if (columns[2]) image.livePath = columns[2]
++    if (columns[3]) image.livePreviewPath = columns[3]
++    images.push(image)
+   }
+ 
+   return images
+diff -ruN a/shell/plugins/image-picker/ImagePicker.qml b/shell/plugins/image-picker/ImagePicker.qml
+--- a/shell/plugins/image-picker/ImagePicker.qml	2026-12-18 19:44:23.202328164 +0100
++++ b/shell/plugins/image-picker/ImagePicker.qml	2026-12-18 19:44:23.211328351 +0100
+@@ -46,6 +46,11 @@
+   property bool backgroundOpenPending: false
+   property int backgroundRowsGeneration: 0
+   property string currentBackgroundPath: ""
++  // preview path -> true/false once live-preview.sh has tried it.
++  property var livePreviewReady: ({})
++  property var livePreviewFailed: ({})
++  // preview path -> true while a rejected load is being retried once.
++  property var livePreviewRetried: ({})
+   property string initialBackgroundSelection: ""
+   property var extraThemeNames: []
+   property var stockThemeNames: []
+@@ -77,7 +82,14 @@
+ 
+   onOpenedChanged: {
+     disarmPointer()
+-    if (!opened) { layoutSettled = false; renderedFrames = 0; deleteConfirmOpen = false; pendingDeleteTheme = ""; deleteSelectionPath = ""; awaitingDeleteRefresh = false }
++    if (!opened) {
++      livePreviewTimer.stop()
++      layoutSettled = false; renderedFrames = 0; deleteConfirmOpen = false; pendingDeleteTheme = ""; deleteSelectionPath = ""; awaitingDeleteRefresh = false
++    } else {
++      livePreviewFailed = ({})
++      livePreviewRetried = ({})
++      livePreviewTimer.restart()
++    }
+   }
+   onDeleteConfirmOpenChanged: disarmPointer()
+ 
+@@ -380,14 +392,97 @@
+   }
+ 
+   property var imageArray: []
+-  onImageArrayChanged: disarmPointer()
++  onImageArrayChanged: {
++    disarmPointer()
++    livePreviewTimer.restart()
++  }
+   readonly property var matchingImageIndices: ImagePickerModel.matchingIndices(imageArray, filterText)
+   onMatchingImageIndicesChanged: updateVisibleItems()
+   onSelectedIndexChanged: {
+     updateVisibleItems()
+     introPrepareTimer.restart()
++    livePreviewTimer.restart()
+   }
+   onThemeModeChanged: if (themeMode) introPrepareTimer.restart()
++  onBackgroundModeChanged: if (backgroundMode) livePreviewTimer.restart()
++
++  Connections {
++    target: Style
++    function onReduceMotionChanged() {
++      if (!Style.reduceMotion) livePreviewTimer.restart()
++    }
++  }
++
++  function prepareLivePreview() {
++    if (!root.opened || !root.backgroundMode || Style.reduceMotion) return
++    var data = root.imageArray[root.selectedIndex]
++    var preview = data ? String(data.livePreviewPath || "") : ""
++    var source = data ? String(data.livePath || "") : ""
++    if (!preview || !source || root.livePreviewReady[preview] || root.livePreviewFailed[preview]) return
++    if (livePreviewProc.running) return
++    livePreviewProc.preview = preview
++    livePreviewProc.command = [root.scriptPath("live-preview.sh"), source, preview]
++    livePreviewProc.running = true
++  }
++
++  // The cached preview can disappear between selections (or while the picker
++  // is closed). Drop the stale ready flag so prepareLivePreview runs the
++  // helper again and the new file is picked up when it has been regenerated.
++  // Retry only once: a nonempty file that cannot be decoded is returned by
++  // the helper unchanged, so a second error must stop instead of looping.
++  function invalidateLivePreview(preview) {
++    if (!preview || root.livePreviewReady[preview] !== true) return
++    var ready = {}
++    for (var r in root.livePreviewReady) if (r !== preview) ready[r] = true
++    root.livePreviewReady = ready
++    if (root.livePreviewRetried[preview]) {
++      var failed = {}
++      for (var f in root.livePreviewFailed) failed[f] = true
++      failed[preview] = true
++      root.livePreviewFailed = failed
++      return
++    }
++    var retried = {}
++    for (var t in root.livePreviewRetried) retried[t] = true
++    retried[preview] = true
++    root.livePreviewRetried = retried
++    livePreviewTimer.restart()
++  }
++
++  function clearLivePreviewRetry(preview) {
++    if (!preview || !root.livePreviewRetried[preview]) return
++    var retried = {}
++    for (var r in root.livePreviewRetried) if (r !== preview) retried[r] = true
++    root.livePreviewRetried = retried
++  }
++
++  Timer {
++    id: livePreviewTimer
++    interval: 75
++    onTriggered: root.prepareLivePreview()
++  }
++
++  Process {
++    id: livePreviewProc
++    property string preview: ""
++    onExited: function(exitCode) {
++      if (preview) {
++        if (exitCode === 0) {
++          var ready = {}
++          for (var r in root.livePreviewReady) ready[r] = true
++          ready[preview] = true
++          root.livePreviewReady = ready
++        } else {
++          var failed = {}
++          for (var f in root.livePreviewFailed) failed[f] = true
++          failed[preview] = true
++          root.livePreviewFailed = failed
++        }
++        preview = ""
++      }
++      root.prepareLivePreview()
++    }
++  }
+ 
+   Timer {
+     id: introPrepareTimer
+@@ -920,6 +1015,11 @@
+               readonly property string filePath: imageData ? imageData.filePath : ""
+               readonly property string fileName: imageData ? imageData.fileName : ""
+               readonly property string thumbnailPath: imageData ? imageData.thumbnailPath : ""
++              readonly property string livePath: imageData ? String(imageData.livePath || "") : ""
++              readonly property string livePreviewPath: imageData ? String(imageData.livePreviewPath || "") : ""
++              readonly property bool live: root.backgroundMode && livePath !== ""
++              readonly property bool liveReady: live && livePreviewPath !== "" && root.livePreviewReady[livePreviewPath] === true
++              readonly property bool liveVisible: root.opened && root.backgroundMode && imageIndex === root.selectedIndex && liveReady && !Style.reduceMotion
+ 
+               readonly property bool selected: imageIndex === root.selectedIndex
+               readonly property bool previewReady: image.status === Image.Ready || image.status === Image.Error
+@@ -997,6 +1097,25 @@
+                   onStatusChanged: if (item.selected && (status === Image.Ready || status === Image.Error)) root.neighborImagesEnabled = true
+                 }
+ 
++                AnimatedImage {
++                  id: livePreview
++                  anchors.fill: parent
++                  visible: item.liveVisible
++                  source: item.liveVisible && previewHold.held ? Util.fileUrl(item.livePreviewPath) : ""
++                  playing: item.liveVisible
++                  fillMode: Image.PreserveAspectCrop
++                  asynchronous: true
++                  cache: false
++                  smooth: true
++                  opacity: status === Image.Ready ? 1 : 0
++                  onStatusChanged: {
++                    if (status === Image.Ready && item.liveReady)
++                      root.clearLivePreviewRetry(item.livePreviewPath)
++                    else if (status === Image.Error && item.liveReady)
++                      Qt.callLater(function() { root.invalidateLivePreview(item.livePreviewPath) })
++                  }
++                }
++
+                 Rectangle {
+                   anchors.fill: parent
+                   color: Util.alpha(root.dimColor, item.selected ? 0 : 0.42)
+@@ -1019,6 +1138,32 @@
+                 }
+               }
+ 
++              Rectangle {
++                id: liveBadge
++                visible: item.live
++                anchors.top: parent.top
++                anchors.right: parent.right
++                anchors.topMargin: item.selected ? 14 : 8
++                anchors.rightMargin: item.selected ? 16 : 8
++                width: liveBadgeText.implicitWidth + (item.selected ? 14 : 10)
++                height: item.selected ? 22 : 15
++                radius: height / 2
++                color: Util.alpha(root.dimColor, 0.82)
++                border.width: 1
++                border.color: Util.alpha(root.foreground, 0.7)
++
++                Text {
++                  id: liveBadgeText
++                  anchors.centerIn: parent
++                  textFormat: Text.PlainText
++                  text: "LIVE"
++                  color: root.foreground
++                  font.family: Style.font.family
++                  font.pixelSize: item.selected ? Style.font.caption : 8
++                  font.weight: Font.DemiBold
++                }
++              }
++
+               MouseArea {
+                 anchors.fill: parent
+                 enabled: root.layoutSettled
+diff -ruN a/shell/plugins/image-picker/live-preview.sh b/shell/plugins/image-picker/live-preview.sh
+--- a/shell/plugins/image-picker/live-preview.sh	1970-01-01 01:00:00.000000000 +0100
++++ b/shell/plugins/image-picker/live-preview.sh	2026-12-18 19:44:23.215328434 +0100
+@@ -0,0 +1,28 @@
++#!/bin/bash
++
++# One live background video -> a small looping animated WebP preview for the
++# picker. Cached by the row's preview path (keyed by the video's signature).
++set -u
++
++video=${1:-}
++output=${2:-}
++[[ -n $video && -r $video && -n $output ]] || exit 1
++[[ -s $output ]] && exit 0
++
++mkdir -p "${output%/*}" || exit 1
++lock="$output.lock"
++exec {lock_fd}>"$lock" || exit 1
++flock -w 30 "$lock_fd" || exit 1
++[[ -s $output ]] && exit 0
++
++tmp="$output.$$.webp"
++if timeout -k 5 30 ffmpeg -y -v error -ss 0 -t 3 -i "$video" \
++    -vf "fps=8,scale=640:360:force_original_aspect_ratio=increase,crop=640:360" \
++    -an -c:v libwebp_anim -loop 0 -compression_level 4 -q:v 60 "$tmp" >/dev/null 2>&1 &&
++  [[ -s $tmp ]]; then
++  mv -f "$tmp" "$output"
++  exit 0
++fi
++
++rm -f "$tmp"
++exit 1

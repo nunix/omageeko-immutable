@@ -115,6 +115,9 @@ deploy_omarchy_tree() {
     apply_patch "$new" 1 "$p" || die "Backport $(basename "$p") no longer applies"
   done
   chmod 755 "$new"/bin/*
+  # tree-40-live-background-picker.patch creates this helper; patch keeps no mode bits
+  [[ -f $new/shell/plugins/image-picker/live-preview.sh ]] &&
+    chmod 755 "$new/shell/plugins/image-picker/live-preview.sh"
   # SLES Immutable replacements and additions (package management, updates)
   cp -a --no-preserve=context,xattr "$OMAGEEKO_SLES"/overlay/bin/. "$new/bin/"
   rewrite_paths "$new"

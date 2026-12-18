@@ -4,7 +4,7 @@
     "layout": {
       "center": [
         {
-          "format": "ddd d MMM HH:mm",
+          "format": "HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
@@ -127,6 +127,9 @@
     },
     "position": "top"
   },
+  "disabledPlugins": [
+    "omarchy.dock"
+  ],
   "dock": {
     "pinned": [
       "folio",
@@ -144,6 +147,11 @@
     "lock": 300,
     "screensaver": 150
   },
-  "plugins": [],
+  "plugins": [
+    {
+      "id": "nunix.evedock",
+      "speedMode": "net"
+    }
+  ],
   "version": 1
 }

@@ -54,6 +54,13 @@ rpm -q ghostty &>/dev/null && bad "ghostty RPM installed on the host (it belongs
 grep -q 'omageeko-sles' "$OMARCHY_USER_PATH/bin/omarchy-theme-set-splash" &&
   ok "4.6 splash command stubbed (SDDM + GRUB/Plymouth)" ||
   bad "omarchy-theme-set-splash is not the SLES stub"
+# tree-40-live-background-picker.patch: LIVE badge and animated previews in the picker
+grep -q 'live_video_for' "$OMARCHY_USER_PATH/bin/omarchy-menu-images" &&
+  grep -q 'liveBadge' "$OMARCHY_USER_PATH/shell/plugins/image-picker/ImagePicker.qml" &&
+  grep -q 'livePreviewPath' "$OMARCHY_USER_PATH/shell/plugins/image-picker/ImagePickerModel.js" &&
+  [[ -x $OMARCHY_USER_PATH/shell/plugins/image-picker/live-preview.sh ]] &&
+  ok "live background picker patch (LIVE badge + previews)" ||
+  bad "live background picker patch missing (tree-40-live-background-picker.patch)"
 # 4.6 desktop apps the shell and the default mimeapps call.
 for p in qtengine omarchy-screensaver; do
   rpm -q "$p" &>/dev/null && ok "host app: $p" || bad "host app missing: $p (sles layer 02)"

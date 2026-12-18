@@ -31,7 +31,10 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   there), legacy dictation keys (only when dictation is installed).
 - `hypr/input.lua`: Mac-like touchpad (natural scroll, clickfinger, 3-finger swipes).
 - `omarchy/shell.json`: the live bar layout; dock pins Files (`folio`) and Brave
-  (`brave-browser`) instead of Nautilus and Chromium.
+  (`brave-browser`) instead of Nautilus and Chromium. Also carries the EVE dock
+  overrides: `"plugins": [{"id":"nunix.evedock","speedMode":"net"}]`,
+  `"disabledPlugins": ["omarchy.dock"]` (the stock dock stays installed but off;
+  re-enable with `omarchy plugin disable nunix.evedock && omarchy plugin enable omarchy.dock`).
 - `omageeko/monitor-wake-kick`: the G9 drops HDMI-A-1 after deep standby and stays dark;
   `omageeko-monitor-wake-kick.service` (omageeko-hardware, enabled by layer 05) cycles
   DPMS when it reconnects.
@@ -49,7 +52,34 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   copies the link (browser's Google session, no OAuth). Right click: window position
   (tiled/floating/corner), up to 3 favorites, last 3-5 meetings (`recentCount`), Google
   sign-in. History in `~/.local/state/nunix-meet/sessions.json`.
-- `theme` lumon, `terminal` ghostty, `browser` brave.
+- `omarchy/themes/eve-online/`: the EVE Online theme — Photon UI `colors.toml`,
+  translucent `shell.toml`/`hyprland.lua`, terminal overrides (0.82 opacity), and
+  eight 4K telescope backgrounds (`backgrounds/`). The first,
+  `1-webb-stephan-quintet.jpg`, has an official ESA/Webb 4K pan intro
+  (`backgrounds/intros/1-webb-stephan-quintet.mp4`, 6.9 s H.264 Level 5.1);
+  the background picker marks it LIVE and previews it via layer 03's
+  `tree-40-live-background-picker.patch`.
+- `omarchy/hooks/theme-set.d/22-eve-online-font`: while the `eve-online` theme is
+  active, installs `~/.config/fontconfig/conf.d/40-eve-online.conf` mapping
+  generic `monospace`/`sans-serif` to Eve Sans Neue (loaded before
+  `50-omarchy.conf`); removes it on other themes. If the font is missing (fresh
+  install) it writes nothing. Terminals keep JetBrainsMono Nerd Font.
+- `local/bin/eve-font-install`: installs CCP's Eve Sans Neue user-locally into
+  `~/.local/share/fonts/eve-sans-neue/` (from `~/Work/eve-online-theme/fonts/`
+  when present, else downloads the EVE client font archive) and re-runs the
+  theme-set hook. The CCP font is **not** in the repo (not redistributable);
+  run this once after a reinstall.
+- `omarchy/plugins/nunix.evedock/`: EVE ship dock (Quickshell service plugin
+  `nunix.evedock`, replaces `omarchy.dock`). Half-circle dome HUD: three
+  30-segment rounded-rectangle arcs (cyan shield = memory, amber armour = CPU,
+  green→amber→red hull = temperature), `‹ NET ›`/`‹ DISK ›` toggle in MB/s
+  (click caption/speed; persisted as `speedMode` in the plugin's shell.json
+  entry), `MEM`/`CPU`/`TEMP` text readouts (TEMP centred below), app slots
+  orbiting the dome with SUSE-green `#30ba78` rims on open/active apps
+  (click launch/focus, middle-click new window, right-click menu, drag
+  reorder). Visibility follows `dock.visibility` (`hidden` reveals from the
+  bottom edge).
+- `theme` eve-online, `terminal` ghostty, `browser` brave.
 
 Host (layer 05, one snapshot): `host.packages` (fingerprint, bolt, fwupd, SOF firmware,
 ddcutil), plus on every bare-metal machine `omageeko-hardware` (UCM audio labels, display
@@ -63,9 +93,11 @@ and the BLE privacy timer enabled.
   `omarchy-device-keyboard-toprow fnkeys` writes (run it with `--no-rebuild`: SLES boots GRUB2,
   `omarchy-boot-rebuild` has no backend; `hid_apple` loads on BT connect after `/etc` is mounted).
 
-Manual after the install: fingerprint enrollment (`omarchy-setup-security-fingerprint`; on a
-reinstall first `sles/tools/fprint-clear-storage --wipe`: the sensor keeps the old prints),
-Bluetooth pairing (MX Master / MX Keys reconnect after sleep thanks to the privacy timer).
+Manual after the install: run `~/.local/bin/eve-font-install` for the EVE Sans Neue
+font (the theme, hook, plugin and backgrounds are in this profile; the CCP font is not),
+fingerprint enrollment (`omarchy-setup-security-fingerprint`; on a reinstall first
+`sles/tools/fprint-clear-storage --wipe`: the sensor keeps the old prints), Bluetooth
+pairing (MX Master / MX Keys reconnect after sleep thanks to the privacy timer).
 
 SUSE InfraVPN: `home/.local/bin/suse-vpn` (bar widget `suse-vpn` in shell.json) plus the
 NetworkManager-openvpn packages in `host.packages`. The secrets are not in the repo: download the

@@ -116,3 +116,17 @@ why, before any host snapshot or userland redeploy:
 - Next: build layers 02/03 (`--build-only`), one host snapshot + reboot, then layer 03 user and
   04 (no user reset: `user-provisioned` already exists) and a live check of SDDM, shell, theme,
   lock/screensaver, omaview/plain and `omarchy pkg add`.
+
+## 2026-12-18: LIVE badge + animated previews in the background picker (backport)
+- `tree-40-live-background-picker.patch` adds the local `~/Work/omarchy` branch
+  `background-picker-live-preview` (PR #23504) onto the pinned v4.6.0 tree:
+  `bin/omarchy-menu-images` now emits the live source video (sibling `loops/` or
+  `intros/` file, or a direct video) and the cached animated preview as extra row
+  columns (cache schema v5); `ImagePicker.qml`/`ImagePickerModel.js` show the
+  `LIVE` badge and play a 640x360 3s animated WebP preview from
+  `live-preview.sh` (mode 755 set in `userland.sh` because patch drops mode bits).
+  `apply_patch` uses fuzz 0; the patch was generated against the exact files in
+  the pinned `omageeko-4.6.0...1b37ae9` RPM (with `Util.notify` left out, as the
+  pinned shell predates it). `verify.sh` checks the four files.
+- The picker patch survives layer 03 redeploys; layer 03 user stamp includes
+  `sles/overlay/` + `userland.sh`, so adding the patch triggers a redeploy.

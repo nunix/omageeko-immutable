@@ -1,0 +1,46 @@
+# EVE Online — Photon UI palette
+#
+# Values follow the EVE Online Photon UI theme (the game's default UI palette):
+# near-black space ground, dark blue-grey panels, muted cyan-teal accent,
+# EVE status colours for hostile / warning / positive / info.
+# Source: EVE Console "EVE Photon" built-in theme (which mirrors the game's own
+# colour themes), cross-checked against EVE Photon screenshots.
+
+mode = "dark"
+
+# Accent / selection / muted
+accent = "#4c98b4"
+selection = "#1e3742"
+muted = "#7c838a"
+
+# Surfaces, darkest to lightest (EVE SurfaceBase → SurfaceHeader)
+background = "#141b20"
+dark_background = "#11181d"
+darker_background = "#0a0d11"
+lighter_background = "#1d2429"
+
+# Foreground ramp (EVE TextMuted → TextPrimary → TextBright)
+foreground = "#cfd4d9"
+dark_foreground = "#99a0a7"
+light_foreground = "#dce1e5"
+bright_foreground = "#e8edf0"
+
+active_border_color = "#4c98b4"
+active_tab_background = "#1e3742"
+
+# EVE Photon status palette + harmonised ANSI hues
+red = "#c85555"
+orange = "#d09050"
+yellow = "#d8b36a"
+green = "#6aba90"
+cyan = "#5fa8bc"
+blue = "#58a8c0"
+magenta = "#bd8fc9"
+brown = "#a68a70"
+
+bright_red = "#de6a6a"
+bright_yellow = "#e8c982"
+bright_green = "#85d4a8"
+bright_cyan = "#7cc0d2"
+bright_blue = "#72bdd4"
+bright_magenta = "#cfa3da"

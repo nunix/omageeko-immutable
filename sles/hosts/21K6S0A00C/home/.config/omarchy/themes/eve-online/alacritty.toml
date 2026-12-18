@@ -1,0 +1,51 @@
+# EVE Online — Alacritty
+[window]
+opacity = 0.82
+
+[colors.primary]
+background = "#141b20"
+foreground = "#cfd4d9"
+
+[colors.cursor]
+text = "#141b20"
+cursor = "#e8edf0"
+
+[colors.vi_mode_cursor]
+text = "#141b20"
+cursor = "#e8edf0"
+
+[colors.search.matches]
+foreground = "#141b20"
+background = "#d8b36a"
+
+[colors.search.focused_match]
+foreground = "#141b20"
+background = "#c85555"
+
+[colors.footer_bar]
+foreground = "#141b20"
+background = "#cfd4d9"
+
+[colors.selection]
+text = "#e8edf0"
+background = "#1e3742"
+
+[colors.normal]
+black = "#141b20"
+red = "#c85555"
+green = "#6aba90"
+yellow = "#d8b36a"
+blue = "#58a8c0"
+magenta = "#bd8fc9"
+cyan = "#5fa8bc"
+white = "#cfd4d9"
+
+[colors.bright]
+black = "#7c838a"
+red = "#de6a6a"
+green = "#85d4a8"
+yellow = "#e8c982"
+blue = "#72bdd4"
+magenta = "#cfa3da"
+cyan = "#7cc0d2"
+white = "#e8edf0"
