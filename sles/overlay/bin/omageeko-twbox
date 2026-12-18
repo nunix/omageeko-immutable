@@ -22,6 +22,7 @@ EXPORTS="$STATE_DIR/twbox-exports"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 BIN="$HOME/.local/bin"
 REPOS=${OMAGEEKO_REPOS:-${XDG_DATA_HOME:-$HOME/.local/share}/omageeko/repos.tsv}
+source "${XDG_DATA_HOME:-$HOME/.local/share}/omageeko/lib/box-desktop.sh"
 
 box_exists() {
   podman container exists "$BOX" 2>/dev/null
@@ -62,9 +63,10 @@ export_package() {
   local pkg=$1 file id exported cmd
   while IFS= read -r file; do
     id=$(basename "$file" .desktop)
-    in_box distrobox-export --app "$file" >/dev/null 2>&1 || continue
+    in_box distrobox-export --export-label none --app "$file" >/dev/null 2>&1 || continue
     exported="$APPS/$BOX-$id.desktop"
     [[ -f $exported ]] || continue
+    omageeko_box_desktop_relabel "$exported" "$BOX" "$id"
     echo "$pkg app $exported" >> "$EXPORTS"
     if [[ ! -e $APPS/$id.desktop ]]; then
       sed -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' "$exported" > "$APPS/$id.desktop"

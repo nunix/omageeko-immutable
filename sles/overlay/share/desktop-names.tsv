@@ -1,0 +1,6 @@
+# omageeko-sles: launcher display names for apps exported from the userland boxes.
+# <desktop-id><TAB><display Name><TAB><note>
+# The opencode-desktop package entry is "OpenCode", which collides with
+# Omarchy's OpenCode terminal agent entry (omarchy-agent-opencode.desktop);
+# Omarchy's own menu calls the desktop client "OpenCode Desktop".
+opencode-desktop	OpenCode Desktop	Omarchy's menu names it OpenCode Desktop

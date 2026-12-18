@@ -26,6 +26,9 @@ the SLES overrides `pkgmap-sles.tsv`, and installs into userland only.
   `additional_packages`, vendor repos as idempotent `pre_init_hooks`, `/opt` commands as `exported_bins`);
   layer 06 creates the boxes, installs through `omageeko-box`/`omageeko-twbox`, and starts every box at
   login (`omageeko-box@<name>.service`). A plain `omageeko-box install` is lost with the box.
+- Box-exported apps keep their Name clean and show the container only in the launcher subtitle
+  (`GenericName=AI Coding Agent · distrobox (omageeko-tw)`, not `OpenCode (on omageeko-tw)`); a
+  colliding name is overridden in `~/.local/share/omageeko/desktop-names.tsv`.
 - Remove what `omarchy pkg add` installed with `omarchy pkg drop` (it never touches the host).
 - Need a host package durably? Add it to the right layer's list in the checkout, run that layer,
   tell the user a reboot activates it. Don't run `transactional-update pkg install` ad hoc.
