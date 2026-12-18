@@ -29,7 +29,8 @@ the SLES overrides `pkgmap-sles.tsv`, and installs into userland only.
 - Box-exported apps keep their Name clean and show the container only in the launcher subtitle,
   marked with distrobox's 📦 prompt emoji (`GenericName=AI Coding Agent · 📦 omageeko-tw`, not
   `OpenCode (on omageeko-tw)`); a colliding name is overridden in
-  `~/.local/share/omageeko/desktop-names.tsv`.
+  `~/.local/share/omageeko/desktop-names.tsv`. In the Omarchy menu's search results the parent
+  path is replaced by `📦 <box> - Apps` for distrobox-exported apps (tree-30 menu patch).
 - Remove what `omarchy pkg add` installed with `omarchy pkg drop` (it never touches the host).
 - Need a host package durably? Add it to the right layer's list in the checkout, run that layer,
   tell the user a reboot activates it. Don't run `transactional-update pkg install` ad hoc.

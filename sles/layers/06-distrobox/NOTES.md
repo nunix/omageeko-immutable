@@ -42,3 +42,8 @@ Status: **applied and verified 2026-12-01** on 21K6S0A00C (both boxes existed; l
   the SLES overlay carries a copy with the same change so it deploys without rebuilding the RPM
   (sync the diff back upstream). Re-ran layer 03 user to deploy; existing exports were refreshed
   by re-running `omageeko-twbox install` on the packages with desktop entries.
+- 2026-12-18 (launcher search subtitle): the Omarchy menu shows an app row's *parent path* ("Apps")
+  as its subtitle when searching, not GenericName. Patch `tree-30-menu-distrobox-app-detail.patch`
+  (Menu.qml) detects `distrobox-enter -n <box>` in the entry's command and renders the search
+  subtitle as `📦 omageeko-tw - Apps`; other apps keep `Apps`. Needs `omarchy-restart-shell` to load
+  (verified in the live menu search for "open").

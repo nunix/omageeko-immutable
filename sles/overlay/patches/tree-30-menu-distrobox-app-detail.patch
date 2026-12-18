@@ -1,0 +1,41 @@
+--- a/shell/plugins/menu/Menu.qml
++++ b/shell/plugins/menu/Menu.qml
+@@ -583,6 +583,30 @@
+     return MenuModel.parentPathFor(root.items, id)
+   }
+ 
++  // omageeko-sles: apps exported from a distrobox box show its container emoji
++  // and box name in search-result subtitles ("📦 omageeko-tw - Apps") instead
++  // of the bare parent path "Apps".
++  function appDetailFor(entry, detail) {
++    if (!entry || entry.kind !== "app") return detail
++    var app = null
++    try { app = DesktopEntries.byId(String(entry.appId || "")) } catch (e) { app = null }
++    var cmd = (app && app.command) || []
++    if (!cmd || typeof cmd.length !== "number") return detail
++    var box = ""
++    for (var i = 0; i < cmd.length; i++) {
++      var base = String(cmd[i] || "").split("/").pop()
++      if (base !== "distrobox-enter" && base !== "distrobox") continue
++      for (var j = i + 1; j < cmd.length; j++) {
++        var opt = String(cmd[j] || "")
++        if (opt === "--") break
++        if ((opt === "-n" || opt === "--name") && j + 1 < cmd.length) { box = String(cmd[j + 1] || ""); break }
++        if (opt.indexOf("--name=") === 0) { box = opt.slice(7); break }
++      }
++      break
++    }
++    return box ? "📦 " + box + " - Apps" : detail
++  }
++
+   function isDescendantOf(id, ancestorId) {
+     return MenuModel.isDescendantOf(root.items, id, ancestorId)
+   }
+@@ -779,6 +803,7 @@
+         if (!root.matchesQuery(entry, query)) continue
+ 
+         var detail = root.isSnapshotRow(entry.id) && entry.description ? entry.description : root.parentPathFor(entry.id)
++        detail = root.appDetailFor(entry, detail)
+         var row = root.displayRow(entry, detail, root.searchScore(entry, query))
+         if (entry.parent === active) currentRows.push(row)
+         else drilldownRows.push(row)
