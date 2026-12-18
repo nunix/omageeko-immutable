@@ -4,9 +4,11 @@
 # i.e. to both the launcher title and its GenericName subtitle (Omarchy's menu
 # and dock show Name as the label and GenericName as the subtitle). The box
 # helpers export with `--export-label none` and then call this to keep Name
-# clean and move the container only into the subtitle:
+# clean and move the container only into the subtitle, marked with distrobox's
+# own prompt emoji (📦, as in 📦[user@box dir]):
 #   Name=OpenCode Desktop
-#   GenericName=AI Coding Agent · distrobox (omageeko-tw)
+#   GenericName=AI Coding Agent · 📦 omageeko-tw
+# An entry without GenericName gets just `📦 <box>`.
 # desktop-names.tsv (<desktop-id><TAB><Name>) can override the display name when
 # the package's own Name collides with an existing entry.
 
@@ -20,7 +22,7 @@ omageeko_box_desktop_relabel() {
     BEGIN { section = ""; generic = 0 }
     /^\[/ {
       if (section == "[Desktop Entry]" && !generic) {
-        print "GenericName=Distrobox app (" box ")"
+        print "GenericName=📦 " box
       }
       section = $0
       print
@@ -34,14 +36,14 @@ omageeko_box_desktop_relabel() {
     section == "[Desktop Entry]" && /^GenericName=/ {
       generic = 1
       value = substr($0, length("GenericName=") + 1)
-      if (value == "") print "GenericName=Distrobox app (" box ")"
-      else print "GenericName=" value " · distrobox (" box ")"
+      if (value == "") print "GenericName=📦 " box
+      else print "GenericName=" value " · 📦 " box
       next
     }
     { print }
     END {
       if (section == "[Desktop Entry]" && !generic) {
-        print "GenericName=Distrobox app (" box ")"
+        print "GenericName=📦 " box
       }
     }
   ' "$file" > "$tmp" && mv -- "$tmp" "$file"

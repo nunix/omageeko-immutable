@@ -34,7 +34,8 @@ Status: **applied and verified 2026-12-01** on 21K6S0A00C (both boxes existed; l
   repo/hook once Factory ships the package; the box's `opencode` stays at OSS 2.5.1 for now.
 - 2026-12-18 (launcher metadata): both box helpers now export with `--export-label none` and
   relabel through `sles/overlay/share/lib/box-desktop.sh`: clean `Name`, box only in `GenericName`
-  (`AI Coding Agent · distrobox (omageeko-tw)`) instead of distrobox's ` (on <box>)` on both.
+  (`AI Coding Agent · 📦 omageeko-tw`, distrobox's own 📦 prompt emoji; no GenericName → `📦 omageeko-tw`)
+  instead of distrobox's ` (on <box>)` on both.
   `sles/overlay/share/desktop-names.tsv` renames colliding entries: `opencode-desktop` →
   `OpenCode Desktop` (Omarchy's `omarchy-agent-opencode.desktop` is already "OpenCode", and its
   own menu calls the client "OpenCode Desktop"). `omageeko-box` lives in the omageeko submodule;
