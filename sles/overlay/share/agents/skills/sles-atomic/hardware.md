@@ -33,8 +33,12 @@ Edit the profile in the checkout, then rerun layer 04 (user files) or 05 (packag
 - Wi-Fi (ath11k) needs `qrtr`/`qrtr-mhi`, which SLES ships only in `kernel-default-extra`
   (unsupported modules, `allow_unsupported_modules 1`; the user accepted that). It's in `host.packages`.
 - Profile packages: fprintd, fprintd-pam, libfprint (Goodix 27c6:6594), bolt, fwupd, sof-firmware, ddcutil.
-- Desk: DP-8 (C27G7) | DP-9 + HDMI-A-1 (Odyssey G9 picture-by-picture halves), eDP-1 below;
-  names come from the dock's DP MST: check `hyprctl monitors` and adjust `monitors.lua`.
+- Desk: DP-8 (C27G7, 144 Hz) | DP-9 + HDMI-A-1 (Odyssey G9 picture-by-picture halves, both
+  120 Hz), eDP-1 below; names come from the dock's DP MST: check `hyprctl monitors` and
+  adjust `monitors.lua`. DP-8+DP-9 share the dock DP link: 240+120 is rejected (DP-9 falls
+  back to 60), 144+120 fits; G9 preferred mode is 59.95, so 120 is explicit in rules.
+  The G9 can stay dark after deep standby (DPMS-off half): `omageeko-monitor-wake-kick`
+  in `~/.local/bin` (host-profile unit override) wakes + verifies both halves.
 - Fingerprint sensor is match-on-chip: prints live in the sensor's flash and survive a reinstall
   while `/var/lib/fprint` starts empty, so enrolling fails ("Finger was already enrolled as
   'FP1-…'" in `sudo journalctl -u fprintd`). `sles/tools/fprint-clear-storage` lists them,

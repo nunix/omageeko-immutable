@@ -10,8 +10,13 @@ Tumbleweed setup on 2026-11-15 (omageeko `hosts/21K6S0A00C` + the live `~/.confi
 
 User files (layer 04 copies them into `$HOME`; differing files are backed up):
 
-- `hypr/monitors.lua`: the desk with 3 screens. DP-8 (Samsung C27G7, 2560x1440@240) |
-  DP-9 + HDMI-A-1 (Odyssey G9 `LS49AG95` in picture-by-picture: two 2560x1440@60 halves).
+- `hypr/monitors.lua`: the desk with 3 screens. DP-8 (Samsung C27G7, 2560x1440@144) |
+  DP-9 + HDMI-A-1 (Odyssey G9 `LS49AG95` in picture-by-picture: two 2560x1440@120 halves).
+  Both G9 halves report 2560x1440@59.95 as their preferred mode, so 120 is explicit.
+  DP-8 is 144, not its 240 maximum: DP-8 and DP-9 share the Lenovo dock's DP link, and
+  240 + 120 exceeds it (the atomic modeset is rejected with EINVAL and DP-9 falls back
+  to 60); 144 + 120 fits and keeps DP-9 at 120. The Omarchy monitor panel's saved state
+  (`~/.local/state/omarchy/monitors/settings`) has the same modes.
   DP-9 anchors at 0x0, the laptop panel eDP-1 sits centred below. The catch-all rule
   (`output = ""`, preferred, auto) covers the laptop alone and any other screen. Scale
   auto, `GDK_SCALE=2`. Omarchy's internal-monitor toggle (Super menu) decides whether
@@ -43,9 +48,12 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   (the stock plugins stay installed but off; `cloneSourceRestores` lets disabling
   `nunix.evelocal` restore `omarchy.notifications`). Shared EVE UX toggles live in
   `omarchy/eve-ux.json` (below).
-- `omageeko/monitor-wake-kick`: the G9 drops HDMI-A-1 after deep standby and stays dark;
-  `omageeko-monitor-wake-kick.service` (omageeko-hardware, enabled by layer 05) cycles
-  DPMS when it reconnects.
+- `omageeko/monitor-wake-kick`: the G9 drops an input after deep standby and can stay
+  dark; `local/bin/omageeko-monitor-wake-kick` + the systemd user unit override
+  (`.config/systemd/user/omageeko-monitor-wake-kick.service`, layer 04 copies both)
+  cycle DPMS on reconnect. This user copy waits 2 s before re-enabling and verifies
+  each output's dpmsStatus, retrying if Hyprland loses an enable during its connector
+  rescan (the packaged `/usr/bin` version could leave DP-9 DPMS-off after standby).
 - `omarchy/plugins/nunix-sysmon`: bar resource monitor (Quickshell plugin, bar-widget kind,
   id `nunix.sysmon`). Reads `/proc` + `/sys` only. Bar label shows CPU/memory by default
   (per-widget `show*` toggles live inline in the shell.json entry); click opens a pane with

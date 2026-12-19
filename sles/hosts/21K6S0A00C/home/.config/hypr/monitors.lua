@@ -47,12 +47,18 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = omarchy
 -- monitor toggle (SUPER+CTRL+Delete, persistent) still decides whether eDP-1 is on.
 --
 -- The dock renumbers its DP MST connectors between plugs (DP-8/DP-9 one day,
--- DP-10/DP-11 the next), so match the DP screens by description. Both G9 halves
+-- DP-11/DP-12 the next), so match the DP screens by description. Both G9 halves
 -- share one description: the desc rule catches the DP half, and the later
 -- HDMI-A-1 name rule wins for the HDMI half (Hyprland applies the last match).
-hl.monitor({ output = "desc:Samsung Electric Company LC27G7xT H4ZN902129", mode = "preferred", position = "-2560x0", scale = omarchy_monitor_scale })
-hl.monitor({ output = "desc:Samsung Electric Company LS49AG95 HNTW500105", mode = "preferred", position = "0x0", scale = omarchy_monitor_scale })
-hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "2560x0", scale = omarchy_monitor_scale })
+--
+-- Refresh rates are explicit: both G9 halves report 2560x1440@59.95 as their
+-- preferred mode (120 needs 2560x1440@120), and DP-8 (240) + DP-9 (120) exceeds
+-- the Lenovo dock's shared DP link bandwidth (the atomic commit is rejected and
+-- falls back to 60). DP-8 at 144 leaves room for DP-9 at 120; fix both G9
+-- halves at 120 regardless of which MST connector the dock hands out.
+hl.monitor({ output = "desc:Samsung Electric Company LC27G7xT H4ZN902129", mode = "2560x1440@144", position = "-2560x0", scale = omarchy_monitor_scale })
+hl.monitor({ output = "desc:Samsung Electric Company LS49AG95 HNTW500105", mode = "2560x1440@120", position = "0x0", scale = omarchy_monitor_scale })
+hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@120", position = "2560x0", scale = omarchy_monitor_scale })
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "320x1440", scale = 1 })
 
 -- Workspaces are per screen since Omarchy 4.5: each one has its own 1-10
