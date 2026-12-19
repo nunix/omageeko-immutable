@@ -9,10 +9,12 @@ import qs.Commons as Commons
 import qs.Ui
 import "Metrics.js" as Metrics
 
-// EVE Online star map for the desktop: each screen is a zone, its workspaces
-// are orbit sub-zones, and applications/windows are stars. Hovering a star
-// opens a compact resource card with per-app CPU/MEM and the ship-HUD bars
-// (shield=MEM, armour=CPU, hull=TEMP) revived from the parked target strip.
+// EVE-like 0.0 star map for the desktop with three zoom levels:
+//   0.0  screens as border-coloured zones
+//   1.0  workspaces as star systems inside the selected zone
+//   2.0  apps as stars around the selected workspace system
+// Hovering an app star shows its process resources (direct + process tree
+// CPU/MEM) from /proc/ps; right-click opens btop filtered to that process.
 Item {
   id: root
 
@@ -22,29 +24,34 @@ Item {
   property var workspaces: []
   property var monitors: []
   property var psmap: ({})
+  property var childrenIndex: ({})
   property bool loading: false
   property int dataVersion: 0
+  property bool pendingSelect: false
+
+  property int zoomLevel: 0
+  property string selectedZone: ""
+  property int selectedWorkspaceId: 0
+  property int selectedStarIndex: 0
   property var hoverInfo: null
 
-  // System HUD metrics for the hover card.
-  property real cpuUsage: -1
-  property var cpuPrev: null
-  property real memPct: -1
-  property string tempPath: ""
-  property real cpuTemp: -1
+  // System memory total (for process % of RAM) + CPU/temperature are kept
+  // only for the settings/overview? No: the map now uses process metrics only.
+  property real memTotalKB: 0
 
-  readonly property real shieldPct: root.memPct >= 0 ? Metrics.clampPercent(root.memPct) : 0
-  readonly property real armorPct: root.cpuUsage >= 0 ? Metrics.clampPercent(root.cpuUsage) : 0
-  readonly property real hullPct: root.cpuTemp > 0 ? Metrics.clampPercent((root.cpuTemp - 20) / 75 * 100) : 0
-  readonly property color shieldColor: "#5fa8bc"
-  readonly property color armorColor: "#d09050"
-  readonly property color hullColor: root.hullPct >= 66 ? "#6aba90" : (root.hullPct >= 40 ? "#d09050" : "#c85555")
-
+  readonly property string homeDir: Quickshell.env("HOME") || ""
   readonly property string scriptPath: decodeURIComponent(String(Qt.resolvedUrl("snapshot.sh")).replace(/^file:\/\//, ""))
+  readonly property string btopHelper: root.homeDir + "/.local/bin/eve-btop"
   readonly property int cardWidth: Math.min(Style.space(1220), panel.width - Style.space(56))
   readonly property int cardHeight: Math.min(Style.space(740), panel.height - Style.space(72))
   readonly property int cardPadding: Style.space(14)
-  readonly property int hoverWidth: Style.space(256)
+  readonly property int hoverWidth: Style.space(278)
+  readonly property int headerHeight: Style.space(42)
+  readonly property int crumbHeight: Style.space(26)
+  readonly property int footerHeight: Style.space(26)
+  readonly property var zonePalette: ["#4c98b4", "#d09050", "#8f7bd6", "#6aba90", "#c85555", "#e3c26b"]
+  readonly property color shieldColor: "#5fa8bc"
+  readonly property color armorColor: "#d09050"
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -109,20 +116,74 @@ Item {
   }
 
   function fmtPct(v) {
-    if (!(v >= 0)) return "–"
-    return Math.round(Math.max(0, Math.min(100, v))) + "%"
-  }
-
-  function fmtTemp(v) {
-    if (!(v > 0)) return "–"
-    return Math.round(v) + "°"
+    var n = Number(v) || 0
+    return (n < 10 ? n.toFixed(1) : Math.round(n)) + "%"
   }
 
   function usableClient(c) {
     return c && c.address && c.mapped !== false && !c.hidden && c.workspace && Number(c.workspace.id) > 0
   }
 
-  // ------------------------------------------------------------- zones
+  // ----------------------------------------------------- process resources
+  function buildChildrenIndex(ps) {
+    var idx = {}
+    for (var key in ps) {
+      var p = ps[key]
+      if (!p || !p.pid) continue
+      var pp = String(p.ppid || 0)
+      if (!idx[pp]) idx[pp] = []
+      idx[pp].push(String(p.pid))
+    }
+    return idx
+  }
+
+  function processInfo(pid) {
+    var key = String(pid || "")
+    var p = root.psmap[key]
+    if (!p) return null
+    var idx = root.childrenIndex || {}
+    var seen = {}
+    var stack = [key]
+    var cpu = 0, rss = 0, threads = 0, count = 0
+    while (stack.length > 0) {
+      var cur = stack.pop()
+      if (seen[cur]) continue
+      seen[cur] = true
+      var q = root.psmap[cur]
+      if (!q) continue
+      cpu += Number(q.cpu) || 0
+      rss += Number(q.rss) || 0
+      threads += Number(q.nlwp) || 0
+      count++
+      var kids = idx[cur]
+      if (kids) for (var i = 0; i < kids.length; i++) stack.push(kids[i])
+    }
+    var memPct = root.memTotalKB > 0 ? (rss / root.memTotalKB) * 100 : Number(p.pmem || 0)
+    return {
+      pid: Number(p.pid) || 0,
+      ppid: Number(p.ppid) || 0,
+      comm: String(p.comm || ""),
+      directCpu: Number(p.cpu) || 0,
+      directRss: Number(p.rss) || 0,
+      directThreads: Number(p.nlwp) || 0,
+      cpu: cpu,
+      rss: rss,
+      threads: threads,
+      count: count,
+      pmem: Number(p.pmem) || 0,
+      memPct: memPct,
+      etimes: Number(p.etimes) || 0,
+      vsz: Number(p.vsz) || 0
+    }
+  }
+
+  readonly property var hoverProcess: {
+    var info = root.hoverInfo
+    if (!info || !info.target) return null
+    return root.processInfo(info.target.pid)
+  }
+
+  // --------------------------------------------------------------- zones
   function buildZones() {
     var version = root.dataVersion
     var monitors = (root.monitors || []).slice()
@@ -141,29 +202,17 @@ Item {
       wsList.sort(function(a, b) { return Number(a.id) - Number(b.id) })
       var activeWs = mon.activeWorkspace || null
       var activeId = activeWs ? Number(activeWs.id) : 0
-      if (wsList.length === 0 && activeWs) {
+      if (wsList.length === 0 && activeWs)
         wsList.push({ id: activeId, name: String(activeWs.name || activeId), monitor: mname, windows: 0 })
-      }
-      // Ensure the active workspace appears even when Hyprland has not listed it yet.
       if (activeId && !wsList.some(function(w) { return Number(w.id) === activeId }))
         wsList.push({ id: activeId, name: String(activeWs.name || activeId), monitor: mname, windows: 0 })
       wsList.sort(function(a, b) { return Number(a.id) - Number(b.id) })
 
-      var rings = []
-      var stars = []
-      var wsApps = 0
-      var nWs = Math.max(1, wsList.length)
+      var workspaces = []
+      var totalStars = 0
       for (var wi = 0; wi < wsList.length; wi++) {
         var ws = wsList[wi]
         var wsId = Number(ws.id)
-        var ringR = nWs <= 1 ? 0.62 : (0.30 + wi * (0.54 / (nWs - 1)))
-        var wsActive = wsId === activeId
-        rings.push({
-          id: wsId,
-          label: String(ws.name || wsId),
-          active: wsActive,
-          r: ringR
-        })
         var apps = (root.clients || []).filter(function(c) {
           return root.usableClient(c) && Number(c.workspace.id) === wsId
         })
@@ -171,13 +220,10 @@ Item {
           return Number(a.focusHistoryID === undefined ? 9999 : a.focusHistoryID) -
                  Number(b.focusHistoryID === undefined ? 9999 : b.focusHistoryID)
         })
-        wsApps += apps.length
+        var stars = []
         for (var ai = 0; ai < apps.length; ai++) {
           var c = apps[ai]
-          var count = apps.length
-          var angle = -Math.PI / 2 + (ai + 0.5) * (2 * Math.PI / count) + wi * 0.55
           var cls = c.class || c.initialClass || ""
-          var p = root.psmap[String(c.pid)] || null
           var app = root.appNameFor(cls)
           stars.push({
             zone: mname,
@@ -187,17 +233,20 @@ Item {
             title: String(c.title || app),
             app: app,
             letter: String(app || "?").substring(0, 1).toUpperCase(),
+            cls: String(cls),
             pid: Number(c.pid || 0),
-            cpu: p ? root.fmtCpu(p.cpu) : "–",
-            mem: p ? root.fmtMem(p.rss) : "–",
-            cpuValue: p ? Number(p.cpu) || 0 : 0,
-            memValue: p ? Number(p.rss) || 0 : 0,
             color: root.appColorFor(cls),
             active: Number(c.focusHistoryID) === 0,
-            angle: angle,
-            ringR: ringR
+            angle: apps.length <= 1 ? -Math.PI / 2 : (-Math.PI / 2 + (ai + 0.5) * (2 * Math.PI / apps.length))
           })
         }
+        totalStars += stars.length
+        workspaces.push({
+          id: wsId,
+          label: String(ws.name || wsId),
+          active: wsId === activeId,
+          stars: stars
+        })
       }
       var activeLabel = ""
       if (activeWs) {
@@ -207,14 +256,17 @@ Item {
       out.push({
         name: mname,
         label: strings.t("zone").arg(mname),
-        width: Number(mon.width || 1920),
-        height: Number(mon.height || 1080),
+        color: root.zonePalette[mi % root.zonePalette.length],
+        mx: Number(mon.x || 0),
+        my: Number(mon.y || 0),
+        mw: Number(mon.width || 1920),
+        mh: Number(mon.height || 1080),
         focused: !!mon.focused,
         activeLabel: activeLabel,
-        rings: rings,
-        stars: stars,
-        subzones: wsList.length,
-        starCount: stars.length
+        activeWorkspaceId: activeId,
+        workspaces: workspaces,
+        subzones: workspaces.length,
+        starCount: totalStars
       })
     }
     return out
@@ -228,6 +280,187 @@ Item {
   readonly property int zoneCount: zones.length
   readonly property int subzoneCount: zones.reduce(function(sum, z) { return sum + z.subzones }, 0)
   readonly property int starCount: zones.reduce(function(sum, z) { return sum + z.starCount }, 0)
+
+  readonly property var zoneBounds: {
+    if (zones.length === 0) return { x: 0, y: 0, w: 1, h: 1 }
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+    for (var i = 0; i < zones.length; i++) {
+      var z = zones[i]
+      minX = Math.min(minX, z.mx)
+      minY = Math.min(minY, z.my)
+      maxX = Math.max(maxX, z.mx + z.mw)
+      maxY = Math.max(maxY, z.my + z.mh)
+    }
+    if (!isFinite(minX)) return { x: 0, y: 0, w: 1, h: 1 }
+    return { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) }
+  }
+
+  function zoneRect(zone, areaW, areaH) {
+    var b = root.zoneBounds
+    var pad = Style.space(18)
+    var scale = Math.min((Math.max(1, areaW - pad * 2)) / b.w,
+                         (Math.max(1, areaH - pad * 2)) / b.h)
+    var totalW = b.w * scale, totalH = b.h * scale
+    var ox = (areaW - totalW) / 2, oy = (areaH - totalH) / 2
+    return {
+      x: ox + (zone.mx - b.x) * scale,
+      y: oy + (zone.my - b.y) * scale,
+      w: Math.max(40, zone.mw * scale),
+      h: Math.max(30, zone.mh * scale)
+    }
+  }
+
+  readonly property var selectedZoneData: {
+    var v = root.dataVersion
+    for (var i = 0; i < zones.length; i++)
+      if (zones[i].name === root.selectedZone) return zones[i]
+    for (var j = 0; j < zones.length; j++)
+      if (zones[j].focused) return zones[j]
+    return zones.length > 0 ? zones[0] : null
+  }
+
+  readonly property var selectedWorkspaceData: {
+    var v = root.dataVersion
+    var z = root.selectedZoneData
+    if (!z || !z.workspaces || z.workspaces.length === 0) return null
+    for (var i = 0; i < z.workspaces.length; i++)
+      if (Number(z.workspaces[i].id) === Number(root.selectedWorkspaceId)) return z.workspaces[i]
+    for (var j = 0; j < z.workspaces.length; j++)
+      if (z.workspaces[j].active) return z.workspaces[j]
+    return z.workspaces[0]
+  }
+
+  readonly property var selectedStars: root.selectedWorkspaceData ? root.selectedWorkspaceData.stars : []
+
+  function systemPos(index, count, areaW, areaH) {
+    if (!count || count <= 1) return { x: areaW / 2, y: areaH / 2 }
+    var r = Math.min(areaW, areaH) * 0.31
+    var angle = -Math.PI / 2 + index * (2 * Math.PI / count)
+    return { x: areaW / 2 + Math.cos(angle) * r, y: areaH / 2 + Math.sin(angle) * r }
+  }
+
+  function lineAngle(pos, areaW, areaH) {
+    return Math.atan2(pos.y - areaH / 2, pos.x - areaW / 2) * 180 / Math.PI
+  }
+
+  function lineLength(pos, areaW, areaH) {
+    var dx = pos.x - areaW / 2, dy = pos.y - areaH / 2
+    return Math.sqrt(dx * dx + dy * dy)
+  }
+
+  // ---------------------------------------------------------- selection
+  function syncSelection() {
+    if (root.pendingSelect) {
+      root.pendingSelect = false
+      var z = null
+      for (var i = 0; i < root.zones.length; i++)
+        if (root.zones[i].focused) { z = root.zones[i]; break }
+      if (!z && root.zones.length > 0) z = root.zones[0]
+      root.selectedZone = z ? z.name : ""
+      root.selectedWorkspaceId = z && z.workspaces && z.workspaces.length > 0
+        ? (z.workspaces.filter(function(w) { return w.active })[0] || z.workspaces[0]).id
+        : 0
+      root.selectedStarIndex = 0
+      return
+    }
+    // Keep the selection valid after snapshots or zoom changes.
+    if (!root.selectedZoneData) {
+      root.selectedZone = root.zones.length > 0 ? (root.zones.filter(function(z) { return z.focused })[0] || root.zones[0]).name : ""
+    } else {
+      root.selectedZone = root.selectedZoneData.name
+    }
+    var zd = root.selectedZoneData
+    if (!zd || !zd.workspaces || zd.workspaces.length === 0) {
+      root.selectedWorkspaceId = 0
+    } else if (!root.selectedWorkspaceData) {
+      root.selectedWorkspaceId = (zd.workspaces.filter(function(w) { return w.active })[0] || zd.workspaces[0]).id
+    } else {
+      root.selectedWorkspaceId = root.selectedWorkspaceData.id
+    }
+    var n = root.selectedStars.length
+    if (n <= 0) root.selectedStarIndex = 0
+    else if (root.selectedStarIndex >= n) root.selectedStarIndex = n - 1
+    else if (root.selectedStarIndex < 0) root.selectedStarIndex = 0
+  }
+
+  function selectZone(name) {
+    root.selectedZone = String(name || "")
+    var z = root.selectedZoneData
+    root.selectedWorkspaceId = z && z.workspaces && z.workspaces.length > 0
+      ? (z.workspaces.filter(function(w) { return w.active })[0] || z.workspaces[0]).id
+      : 0
+    root.selectedStarIndex = 0
+  }
+
+  function selectWorkspace(id) {
+    root.selectedWorkspaceId = Number(id) || 0
+    root.selectedStarIndex = 0
+  }
+
+  function selectedStar() {
+    var stars = root.selectedStars
+    if (!stars || stars.length === 0) return null
+    return stars[Math.max(0, Math.min(stars.length - 1, root.selectedStarIndex))] || null
+  }
+
+  function zoomIn() {
+    root.hoverInfo = null
+    if (root.zoomLevel === 0) {
+      root.syncSelection()
+      root.zoomLevel = 1
+    } else if (root.zoomLevel === 1) {
+      root.syncSelection()
+      root.zoomLevel = 2
+    } else {
+      var star = root.selectedStar()
+      if (star) root.focusWindow(star)
+    }
+  }
+
+  function zoomOut() {
+    root.hoverInfo = null
+    if (root.zoomLevel === 2) root.zoomLevel = 1
+    else if (root.zoomLevel === 1) root.zoomLevel = 0
+  }
+
+  function handleWheel(delta) {
+    if (delta > 0) root.zoomIn()
+    else if (delta < 0) root.zoomOut()
+  }
+
+  function cycleSelection(delta) {
+    if (root.zoomLevel === 0) {
+      if (root.zones.length === 0) return
+      var zi = 0
+      for (var i = 0; i < root.zones.length; i++) if (root.zones[i].name === root.selectedZone) zi = i
+      zi = (zi + delta + root.zones.length) % root.zones.length
+      root.selectZone(root.zones[zi].name)
+    } else if (root.zoomLevel === 1) {
+      var z = root.selectedZoneData
+      if (!z || !z.workspaces || z.workspaces.length === 0) return
+      var wi = 0
+      for (var j = 0; j < z.workspaces.length; j++) if (Number(z.workspaces[j].id) === Number(root.selectedWorkspaceId)) wi = j
+      wi = (wi + delta + z.workspaces.length) % z.workspaces.length
+      root.selectWorkspace(z.workspaces[wi].id)
+    } else {
+      var stars = root.selectedStars
+      if (!stars || stars.length === 0) return
+      root.selectedStarIndex = (root.selectedStarIndex + delta + stars.length) % stars.length
+    }
+  }
+
+  function activateSelection() {
+    if (root.zoomLevel === 0) {
+      root.syncSelection()
+      root.zoomLevel = 1
+    } else if (root.zoomLevel === 1) {
+      root.syncSelection()
+      root.zoomLevel = 2
+    } else {
+      var star = root.selectedStar()
+      if (star) root.focusWindow(star)
+    }
+  }
 
   // ---------------------------------------------------------- lifecycle
   function refresh() {
@@ -243,17 +476,24 @@ Item {
       root.workspaces = Array.isArray(data.workspaces) ? data.workspaces : []
       root.monitors = Array.isArray(data.monitors) ? data.monitors : []
       root.psmap = data.ps && typeof data.ps === "object" ? data.ps : ({})
+      root.childrenIndex = root.buildChildrenIndex(root.psmap)
       root.dataVersion++
+      Qt.callLater(function() { root.syncSelection() })
     } catch (e) {
       console.warn("nunix.evestarmap: bad snapshot:", e)
     }
   }
 
   function open(payloadJson) {
+    var payload = {}
+    try { payload = JSON.parse(String(payloadJson || "{}")) } catch (e) {}
     if (root.opened) return
     root.opened = true
     root.hoverInfo = null
+    root.zoomLevel = 0
+    root.pendingSelect = true
     root.refresh()
+    if (payload.zone) root.selectedZone = String(payload.zone)
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
 
@@ -268,6 +508,7 @@ Item {
   }
 
   function showHover(target, point) {
+    root.selectedStarIndex = root.selectedStars.findIndex(function(s) { return s.address === target.address })
     root.hoverInfo = { target: target, x: point.x, y: point.y }
   }
 
@@ -280,6 +521,15 @@ Item {
     if (!target || !/^0x[0-9a-f]+$/i.test(String(target.address || ""))) return
     root.close()
     Hyprland.dispatch('hl.dsp.focus({ window = hl.get_window("address:' + target.address + '") })')
+  }
+
+  function openBtop(target) {
+    if (!target) return
+    var p = root.psmap[String(target.pid)] || null
+    var comm = p && p.comm ? String(p.comm) : root.cleanClass(target.cls || "")
+    if (!comm) comm = "btop"
+    root.close()
+    Util.execDetached([root.btopHelper, comm, String(target.pid || "")])
   }
 
   onOpenedChanged: if (!opened) hoverInfo = null
@@ -304,6 +554,16 @@ Item {
     onTriggered: if (root.opened) root.refresh()
   }
 
+  // Keep process numbers fresh while the map is idle; paused while hovering
+  // so the hover card/star don't get rebuilt under the pointer.
+  Timer {
+    id: liveRefreshTimer
+    interval: 2500
+    repeat: true
+    running: root.opened && root.hoverInfo === null
+    onTriggered: root.refresh()
+  }
+
   Process {
     id: snapshotProc
     command: ["bash", root.scriptPath]
@@ -322,8 +582,14 @@ Item {
     function open(): string { root.open("{}"); return "ok" }
     function close(): string { root.close(); return "ok" }
     function state(): string {
+      var star = root.selectedStar()
       return JSON.stringify({
         opened: root.opened,
+        zoom: root.zoomLevel,
+        zone: root.selectedZone,
+        workspace: root.selectedWorkspaceData ? root.selectedWorkspaceData.label : "",
+        star: star ? star.app : "",
+        starIndex: root.selectedStarIndex,
         zones: root.zoneCount,
         subzones: root.subzoneCount,
         stars: root.starCount,
@@ -331,36 +597,18 @@ Item {
       })
     }
     function refresh(): string { root.refresh(); return "ok" }
+    function zoomIn(): string { root.zoomIn(); return String(root.zoomLevel) }
+    function zoomOut(): string { root.zoomOut(); return String(root.zoomLevel) }
   }
 
-  Component.onCompleted: hwmonProc.running = true
-
-  // ------------------------------------------------------------ metrics
+  // ------------------------------------------------------------ memory total
   Timer {
-    id: pollTimer
-    interval: 1000
+    id: memTimer
+    interval: 1500
     running: root.opened
     repeat: true
     triggeredOnStart: true
-    onTriggered: {
-      statFile.reload()
-      memFile.reload()
-      if (root.tempPath !== "") tempFile.reload()
-    }
-  }
-
-  FileView {
-    id: statFile
-    path: "/proc/stat"
-    watchChanges: false
-    printErrors: false
-    onLoaded: {
-      var next = Metrics.parseCpuLine(text())
-      if (!next) return
-      var pct = Metrics.cpuUsage(root.cpuPrev, next)
-      root.cpuPrev = next
-      if (pct >= 0) root.cpuUsage = pct
-    }
+    onTriggered: memFile.reload()
   }
 
   FileView {
@@ -370,37 +618,7 @@ Item {
     printErrors: false
     onLoaded: {
       var m = Metrics.parseMemInfo(text())
-      if (m.totalKB <= 0) return
-      root.memPct = Math.max(0, m.totalKB - m.availKB) / m.totalKB * 100
-    }
-  }
-
-  FileView {
-    id: tempFile
-    path: root.tempPath !== "" ? root.tempPath : "/dev/null"
-    watchChanges: false
-    printErrors: false
-    onPathChanged: if (root.tempPath !== "") reload()
-    onLoaded: {
-      var v = Number(text().trim()) / 1000
-      if (isFinite(v) && v > 0) root.cpuTemp = v
-    }
-  }
-
-  Process {
-    id: hwmonProc
-    command: ["bash", "-c",
-      "for h in /sys/class/hwmon/hwmon*; do " +
-        "n=$(cat \"$h/name\" 2>/dev/null); t=$(ls \"$h\"/temp*_input 2>/dev/null | head -n1); " +
-        "if [ -n \"$n\" ] && [ -n \"$t\" ]; then echo \"$n=$t\"; fi; done"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        var map = Metrics.parseHwmon(text)
-        root.tempPath = map["k10temp"] || map["cpu_thermal"] || map["x86_pkg_temp"]
-          || map["coretemp"] || map["amdgpu"] || map["nvme"] || ""
-        if (root.tempPath !== "") Qt.callLater(function() { tempFile.reload() })
-      }
+      if (m.totalKB > 0) root.memTotalKB = m.totalKB
     }
   }
 
@@ -412,7 +630,7 @@ Item {
 
     Rectangle {
       anchors.fill: parent
-      color: Util.alpha(Commons.Color.background, 0.44)
+      color: Util.alpha(Commons.Color.background, 0.46)
     }
 
     MouseArea {
@@ -431,7 +649,18 @@ Item {
       borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(1)))
       padding: root.cardPadding
 
-      MouseArea { anchors.fill: parent; onClicked: {} }
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: {}
+      }
+
+      WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function(event) {
+          if (event.angleDelta.y !== 0) root.handleWheel(event.angleDelta.y)
+        }
+      }
 
       Item {
         id: keyCatcher
@@ -439,7 +668,23 @@ Item {
         focus: root.opened
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) {
-          if (event.key === Qt.Key_Escape) { root.close(); event.accepted = true }
+          if (event.key === Qt.Key_Escape) {
+            root.close(); event.accepted = true
+          } else if (event.key === Qt.Key_Backspace || event.key === Qt.Key_Minus || event.key === Qt.Key_Down) {
+            root.zoomOut(); event.accepted = true
+          } else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal || event.key === Qt.Key_Up) {
+            root.zoomIn(); event.accepted = true
+          } else if (event.key === Qt.Key_Left) {
+            root.cycleSelection(-1); event.accepted = true
+          } else if (event.key === Qt.Key_Right) {
+            root.cycleSelection(1); event.accepted = true
+          } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+            root.activateSelection(); event.accepted = true
+          } else if (event.key === Qt.Key_B) {
+            var star = root.selectedStar()
+            if (star) root.openBtop(star)
+            event.accepted = true
+          }
         }
       }
 
@@ -454,14 +699,14 @@ Item {
         // Photon header.
         RowLayout {
           Layout.fillWidth: true
-          Layout.preferredHeight: Style.space(44)
-          Layout.minimumHeight: Style.space(44)
-          Layout.maximumHeight: Style.space(44)
+          Layout.preferredHeight: root.headerHeight
+          Layout.minimumHeight: root.headerHeight
+          Layout.maximumHeight: root.headerHeight
           spacing: Style.space(10)
 
           Rectangle {
             Layout.preferredWidth: Style.space(4)
-            Layout.preferredHeight: Style.space(24)
+            Layout.preferredHeight: Style.space(22)
             color: Commons.Color.accent
             radius: 1
           }
@@ -485,9 +730,11 @@ Item {
           Item { Layout.fillWidth: true }
           Text {
             textFormat: Text.PlainText
-            text: strings.t("zones").arg(root.zoneCount) + "  ·  "
-              + strings.t("subzones").arg(root.subzoneCount) + "  ·  "
-              + strings.t("stars").arg(root.starCount)
+            text: root.zoomLevel === 0
+              ? strings.t("level0").arg(root.zoneCount)
+              : (root.zoomLevel === 1
+                ? strings.t("level1").arg(root.selectedZoneData ? root.selectedZoneData.subzones : 0)
+                : strings.t("level2").arg(root.selectedStars.length))
             color: Commons.Color.muted
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
@@ -498,226 +745,547 @@ Item {
         Rectangle {
           Layout.fillWidth: true
           Layout.preferredHeight: 1
-          Layout.bottomMargin: Style.space(10)
           color: Util.alpha(Commons.Color.accent, 0.3)
         }
 
-        // Star chart zones.
+        // Breadcrumb + zoom level.
+        RowLayout {
+          Layout.fillWidth: true
+          Layout.preferredHeight: root.crumbHeight
+          Layout.minimumHeight: root.crumbHeight
+          Layout.maximumHeight: root.crumbHeight
+          spacing: Style.space(7)
+
+          Text {
+            textFormat: Text.PlainText
+            text: strings.t("allScreens")
+            color: root.zoomLevel === 0 ? Commons.Color.accent : Commons.Color.muted
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: root.zoomLevel === 0
+            font.letterSpacing: 0.4
+            MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.zoomLevel = 0; root.hoverInfo = null } }
+          }
+          Text {
+            textFormat: Text.PlainText
+            visible: root.zoomLevel >= 1
+            text: "›"
+            color: Commons.Color.muted
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+          Text {
+            textFormat: Text.PlainText
+            visible: root.zoomLevel >= 1
+            text: root.selectedZoneData ? root.selectedZoneData.label : ""
+            color: root.zoomLevel === 1 ? Commons.Color.accent : Commons.Color.muted
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: root.zoomLevel === 1
+            font.letterSpacing: 0.4
+            MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root.zoomLevel >= 1) { root.zoomLevel = 1; root.hoverInfo = null } }
+          }
+          Text {
+            textFormat: Text.PlainText
+            visible: root.zoomLevel >= 2
+            text: "›"
+            color: Commons.Color.muted
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+          Text {
+            textFormat: Text.PlainText
+            visible: root.zoomLevel >= 2
+            text: root.selectedWorkspaceData ? strings.t("ws").arg(root.selectedWorkspaceData.label) : ""
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: true
+            font.letterSpacing: 0.4
+          }
+          Item { Layout.fillWidth: true }
+          Text {
+            textFormat: Text.PlainText
+            text: root.zoomLevel === 0 ? strings.t("clickZone")
+              : (root.zoomLevel === 1 ? strings.t("clickSystem") : strings.t("clickStar"))
+            color: Util.alpha(Commons.Color.muted, 0.8)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.letterSpacing: 0.3
+          }
+        }
+
+        // Map canvas for the active zoom level.
         Item {
           Layout.fillWidth: true
           Layout.fillHeight: true
+          Layout.topMargin: Style.space(8)
           clip: true
 
-          RowLayout {
+          // ============================================== LEVEL 0 · ZONES
+          Item {
+            id: level0
             anchors.fill: parent
-            spacing: Style.space(10)
+            visible: root.zoomLevel === 0
+
+            // Faint 0.0 map star dust + grid ticks.
+            Repeater {
+              model: 42
+              Rectangle {
+                required property int index
+                width: index % 6 === 0 ? 2 : 1
+                height: width
+                radius: width / 2
+                color: Commons.Color.popups.text
+                opacity: 0.09 + ((index * 7) % 5) * 0.03
+                x: ((index * 41 + 13) % 97) / 100 * level0.width
+                y: ((index * 59 + 19) % 97) / 100 * level0.height
+              }
+            }
+            Rectangle {
+              anchors.fill: parent
+              anchors.margins: Style.space(4)
+              color: "transparent"
+              border.width: 1
+              border.color: Util.alpha(Commons.Color.accent, 0.12)
+            }
 
             Repeater {
               model: root.zones
 
               Rectangle {
-                id: zonePanel
+                id: zoneRegion
                 required property var modelData
+                required property int index
+                readonly property var geo: root.zoneRect(modelData, level0.width, level0.height)
+                readonly property bool selected: root.selectedZone === modelData.name
 
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: modelData.width
-                Layout.minimumWidth: Style.space(160)
+                x: geo.x
+                y: geo.y
+                width: geo.w
+                height: geo.h
                 radius: 2
-                color: Util.alpha(Commons.Color.background, 0.52)
-                border.width: 1
-                border.color: modelData.focused
-                  ? Util.alpha(Commons.Color.accent, 0.55)
-                  : Util.alpha(Commons.Color.popups.border, 0.28)
+                color: Util.alpha(modelData.color, zoneMouse.containsMouse ? 0.16 : (selected ? 0.11 : 0.055))
+                border.width: selected ? 3 : 2
+                border.color: selected ? modelData.color : Util.alpha(modelData.color, 0.72)
 
-                // Zone header.
-                Item {
-                  id: zoneHeader
-                  anchors.left: parent.left
-                  anchors.right: parent.right
-                  anchors.top: parent.top
-                  anchors.margins: Style.space(9)
-                  height: Style.space(34)
+                Behavior on color { ColorAnimation { duration: Style.duration(130) } }
 
-                  Column {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    spacing: Style.space(2)
-                    Text {
-                      textFormat: Text.PlainText
-                      text: zonePanel.modelData.label
-                      color: zonePanel.modelData.focused ? Commons.Color.accent : Commons.Color.popups.text
-                      font.family: Style.font.family
-                      font.pixelSize: Style.font.bodySmall
-                      font.bold: true
-                      font.letterSpacing: 0.7
-                    }
-                    Text {
-                      textFormat: Text.PlainText
-                      visible: zonePanel.modelData.activeLabel !== ""
-                      text: strings.t("active").arg(zonePanel.modelData.activeLabel)
-                      color: Commons.Color.muted
-                      font.family: Style.font.family
-                      font.pixelSize: Style.font.caption
-                      font.letterSpacing: 0.4
-                    }
-                  }
-
-                  Text {
-                    textFormat: Text.PlainText
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    text: strings.t("subzonesCount").arg(zonePanel.modelData.subzones)
-                    color: Commons.Color.muted
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.caption
-                    font.letterSpacing: 0.4
-                  }
+                // Inner border for the "border colour" region look.
+                Rectangle {
+                  anchors.fill: parent
+                  anchors.margins: Style.space(6)
+                  color: "transparent"
+                  border.width: 1
+                  border.color: Util.alpha(zoneRegion.modelData.color, 0.28)
+                  radius: 1
                 }
 
-                // Star field: background stars, workspace rings, app dots.
-                Item {
-                  id: starField
-                  anchors.left: parent.left
-                  anchors.right: parent.right
-                  anchors.top: zoneHeader.bottom
+                Text {
+                  textFormat: Text.PlainText
+                  x: Style.space(12)
+                  y: Style.space(10)
+                  text: zoneRegion.modelData.label
+                  color: zoneRegion.modelData.color
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  font.bold: true
+                  font.letterSpacing: 0.8
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  x: Style.space(12)
+                  y: Style.space(28)
+                  text: (zoneRegion.modelData.focused ? strings.t("focused") + " · " : "")
+                    + strings.t("zoneSystems").arg(zoneRegion.modelData.subzones)
+                      .arg(zoneRegion.modelData.starCount)
+                  color: Commons.Color.muted
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.caption
+                  font.letterSpacing: 0.3
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  anchors.centerIn: parent
+                  width: parent.width - Style.space(24)
+                  horizontalAlignment: Text.AlignHCenter
+                  elide: Text.ElideRight
+                  text: zoneRegion.modelData.name
+                  color: Util.alpha(zoneRegion.modelData.color, 0.84)
+                  font.family: Style.font.family
+                  font.pixelSize: Math.max(Style.font.title, Math.min(Style.font.display, parent.height * 0.20))
+                  font.bold: true
+                  font.letterSpacing: 1.2
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  anchors.horizontalCenter: parent.horizontalCenter
                   anchors.bottom: parent.bottom
-                  anchors.leftMargin: Style.space(8)
-                  anchors.rightMargin: Style.space(8)
-                  anchors.bottomMargin: Style.space(8)
-                  clip: true
+                  anchors.bottomMargin: Style.space(10)
+                  text: strings.t("clickZone")
+                  color: Util.alpha(Commons.Color.muted, 0.75)
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.caption
+                  font.letterSpacing: 0.4
+                }
 
-                  readonly property real cx: width / 2
-                  readonly property real cy: height / 2
-                  readonly property real maxR: Math.min(width, height) * 0.40
-
-                  // Faint background star field (deterministic).
-                  Repeater {
-                    model: 26
-                    Rectangle {
-                      required property int index
-                      width: (index % 5 === 0) ? 2 : 1
-                      height: width
-                      radius: width / 2
-                      color: Commons.Color.popups.text
-                      opacity: 0.10 + ((index * 7) % 5) * 0.035
-                      x: ((index * 37 + 11) % 97) / 100 * starField.width
-                      y: ((index * 53 + 17) % 97) / 100 * starField.height
-                    }
-                  }
-
-                  // Central zone marker.
-                  Rectangle {
-                    width: 8; height: width; radius: width / 2
-                    anchors.centerIn: parent
-                    color: Util.alpha(Commons.Color.accent, 0.75)
-                  }
-                  Rectangle {
-                    width: 24; height: width; radius: width / 2
-                    anchors.centerIn: parent
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Util.alpha(Commons.Color.accent, 0.35)
-                  }
-
-                  // Orbit rings for workspaces (sub-zones).
-                  Repeater {
-                    model: zonePanel.modelData.rings
-
-                    Rectangle {
-                      required property var modelData
-                      readonly property real r: starField.maxR * modelData.r
-                      width: r * 2
-                      height: r * 2
-                      radius: r
-                      x: starField.cx - r
-                      y: starField.cy - r
-                      color: "transparent"
-                      border.width: modelData.active ? 1.5 : 1
-                      border.color: modelData.active
-                        ? Util.alpha(Commons.Color.accent, 0.62)
-                        : Util.alpha(Commons.Color.accent, 0.20)
-                    }
-                  }
-
-                  // Workspace labels near orbit tops.
-                  Repeater {
-                    model: zonePanel.modelData.rings
-                    Text {
-                      required property var modelData
-                      readonly property real r: starField.maxR * modelData.r
-                      textFormat: Text.PlainText
-                      text: modelData.label
-                      color: modelData.active ? Commons.Color.accent : Util.alpha(Commons.Color.muted, 0.75)
-                      font.family: Style.font.family
-                      font.pixelSize: Style.font.caption
-                      x: starField.cx - implicitWidth / 2
-                      y: starField.cy - r - implicitHeight - 2
-                    }
-                  }
-
-                  // Application stars/dots.
-                  Repeater {
-                    model: zonePanel.modelData.stars
-
-                    Item {
-                      id: starItem
-                      required property var modelData
-                      readonly property real orbit: starField.maxR * modelData.ringR
-                      width: 20
-                      height: 20
-                      x: starField.cx + Math.cos(modelData.angle) * orbit - width / 2
-                      y: starField.cy + Math.sin(modelData.angle) * orbit - height / 2
-                      z: 10
-
-                      Rectangle {
-                        anchors.centerIn: parent
-                        width: starItem.modelData.active ? 20 : 13
-                        height: width
-                        radius: width / 2
-                        color: Util.alpha(starItem.modelData.color, starItem.modelData.active ? 0.22 : 0.12)
-                      }
-                      Rectangle {
-                        anchors.centerIn: parent
-                        width: starItem.modelData.active ? 8 : 5
-                        height: width
-                        radius: width / 2
-                        color: starItem.modelData.color
-                        border.width: starItem.modelData.active ? 1 : 0
-                        border.color: Commons.Color.popups.text
-                      }
-
-                      MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: root.showHover(starItem.modelData, mapToItem(card, width / 2, height / 2))
-                        onExited: root.hideHover(starItem.modelData.address)
-                        onClicked: root.focusWindow(starItem.modelData)
-                      }
-                    }
+                MouseArea {
+                  id: zoneMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  acceptedButtons: Qt.LeftButton
+                  cursorShape: Qt.PointingHandCursor
+                  onEntered: root.selectZone(zoneRegion.modelData.name)
+                  onClicked: {
+                    root.selectZone(zoneRegion.modelData.name)
+                    root.zoomLevel = 1
+                    root.hoverInfo = null
                   }
                 }
               }
             }
+
+            Text {
+              textFormat: Text.PlainText
+              anchors.centerIn: parent
+              visible: root.zones.length === 0
+              text: root.loading ? strings.t("scanning") : strings.t("empty")
+              color: Commons.Color.muted
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
           }
 
-          Text {
-            textFormat: Text.PlainText
-            anchors.centerIn: parent
-            visible: root.zones.length === 0
-            text: root.loading ? strings.t("scanning") : strings.t("empty")
-            color: Commons.Color.muted
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
+          // ========================================== LEVEL 1 · SYSTEMS
+          Item {
+            id: level1
+            anchors.fill: parent
+            visible: root.zoomLevel === 1
+
+            readonly property var zone: root.selectedZoneData
+            readonly property int systemCount: zone && zone.workspaces ? zone.workspaces.length : 0
+            readonly property real orbitRadius: Math.min(width, height) * 0.31
+
+            // Subtle zone boundary tinted with the screen's border colour.
+            Rectangle {
+              anchors.fill: parent
+              anchors.margins: Style.space(4)
+              color: level1.zone ? Util.alpha(level1.zone.color, 0.025) : "transparent"
+              border.width: 1
+              border.color: level1.zone ? Util.alpha(level1.zone.color, 0.32) : Util.alpha(Commons.Color.accent, 0.2)
+              radius: 2
+            }
+            Repeater {
+              model: 32
+              Rectangle {
+                required property int index
+                width: index % 7 === 0 ? 2 : 1
+                height: width
+                radius: width / 2
+                color: Commons.Color.popups.text
+                opacity: 0.07 + ((index * 5) % 4) * 0.025
+                x: ((index * 43 + 7) % 97) / 100 * level1.width
+                y: ((index * 61 + 23) % 97) / 100 * level1.height
+              }
+            }
+
+            // Central zone marker + orbit ring.
+            Rectangle {
+              width: level1.orbitRadius * 2
+              height: width
+              radius: width / 2
+              anchors.centerIn: parent
+              color: "transparent"
+              border.width: 1
+              border.color: level1.zone ? Util.alpha(level1.zone.color, 0.35) : Util.alpha(Commons.Color.accent, 0.3)
+            }
+            Rectangle {
+              width: 42; height: width; radius: width / 2
+              anchors.centerIn: parent
+              color: level1.zone ? Util.alpha(level1.zone.color, 0.16) : Util.alpha(Commons.Color.accent, 0.14)
+              border.width: 1
+              border.color: level1.zone ? level1.zone.color : Commons.Color.accent
+            }
+            Rectangle {
+              width: 12; height: width; radius: width / 2
+              anchors.centerIn: parent
+              color: level1.zone ? level1.zone.color : Commons.Color.accent
+            }
+
+            // Spokes from the zone hub to each workspace system.
+            Repeater {
+              model: level1.systemCount
+              Rectangle {
+                required property int index
+                readonly property var pos: root.systemPos(index, level1.systemCount, level1.width, level1.height)
+                x: level1.width / 2
+                y: level1.height / 2
+                width: root.lineLength(pos, level1.width, level1.height)
+                height: 1
+                color: level1.zone ? Util.alpha(level1.zone.color, 0.22) : Util.alpha(Commons.Color.accent, 0.2)
+                rotation: root.lineAngle(pos, level1.width, level1.height)
+                transformOrigin: Item.Left
+              }
+            }
+
+            // Workspace systems.
+            Repeater {
+              model: level1.zone ? level1.zone.workspaces : []
+
+              Item {
+                id: systemNode
+                required property var modelData
+                required property int index
+                readonly property var pos: root.systemPos(index, level1.systemCount, level1.width, level1.height)
+                readonly property bool selected: Number(modelData.id) === Number(root.selectedWorkspaceId)
+
+                x: pos.x - 92
+                y: pos.y - 47
+                width: 184
+                height: 94
+                z: 5
+
+                Rectangle {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  y: Style.space(5)
+                  width: 46; height: 46; radius: width / 2
+                  color: Util.alpha(level1.zone ? level1.zone.color : Commons.Color.accent, systemMouse.containsMouse ? 0.22 : 0.13)
+                  border.width: 1
+                  border.color: Util.alpha(level1.zone ? level1.zone.color : Commons.Color.accent, 0.45)
+                }
+                Rectangle {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  y: Style.space(14)
+                  width: 28; height: 28; radius: width / 2
+                  color: systemNode.selected
+                    ? Util.alpha(level1.zone ? level1.zone.color : Commons.Color.accent, 0.35)
+                    : Util.alpha(Commons.Color.background, 0.7)
+                  border.width: systemNode.selected ? 2 : 1
+                  border.color: systemNode.modelData.active
+                    ? Commons.Color.accent
+                    : (level1.zone ? level1.zone.color : Commons.Color.muted)
+                }
+                Rectangle {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  y: Style.space(24)
+                  width: 8; height: 8; radius: 4
+                  color: systemNode.modelData.active ? Commons.Color.accent : Commons.Color.popups.text
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  y: Style.space(55)
+                  text: strings.t("ws").arg(modelData.label)
+                  color: systemNode.selected ? Commons.Color.popups.text : Util.alpha(Commons.Color.popups.text, 0.85)
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                  font.bold: systemNode.selected
+                  font.letterSpacing: 0.5
+                }
+                Text {
+                  textFormat: Text.PlainText
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  y: Style.space(71)
+                  text: (modelData.active ? strings.t("activeWs") + " · " : "")
+                    + strings.t("starsCount").arg(modelData.stars.length)
+                  color: modelData.active ? Commons.Color.accent : Commons.Color.muted
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.caption
+                  font.letterSpacing: 0.2
+                }
+
+                MouseArea {
+                  id: systemMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  acceptedButtons: Qt.LeftButton
+                  cursorShape: Qt.PointingHandCursor
+                  onEntered: root.selectWorkspace(systemNode.modelData.id)
+                  onClicked: {
+                    root.selectWorkspace(systemNode.modelData.id)
+                    root.zoomLevel = 2
+                    root.hoverInfo = null
+                  }
+                }
+              }
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              anchors.centerIn: parent
+              visible: level1.systemCount === 0
+              text: root.loading ? strings.t("scanning") : strings.t("noSystems")
+              color: Commons.Color.muted
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+          }
+
+          // ============================================ LEVEL 2 · STARS
+          Item {
+            id: level2
+            anchors.fill: parent
+            visible: root.zoomLevel === 2
+
+            readonly property var ws: root.selectedWorkspaceData
+            readonly property var zone: root.selectedZoneData
+            readonly property var stars: root.selectedStars
+            readonly property real starRadius: Math.min(width, height) * 0.32
+            readonly property color zoneColor: zone ? zone.color : Commons.Color.accent
+
+            Rectangle {
+              anchors.fill: parent
+              anchors.margins: Style.space(4)
+              color: Util.alpha(level2.zoneColor, 0.02)
+              border.width: 1
+              border.color: Util.alpha(level2.zoneColor, 0.25)
+              radius: 2
+            }
+
+            // Background star dust.
+            Repeater {
+              model: 38
+              Rectangle {
+                required property int index
+                width: index % 6 === 0 ? 2 : 1
+                height: width
+                radius: width / 2
+                color: Commons.Color.popups.text
+                opacity: 0.08 + ((index * 5) % 4) * 0.03
+                x: ((index * 37 + 17) % 97) / 100 * level2.width
+                y: ((index * 53 + 11) % 97) / 100 * level2.height
+              }
+            }
+
+            // Orbit ring + central workspace star.
+            Rectangle {
+              width: level2.starRadius * 2
+              height: width
+              radius: width / 2
+              anchors.centerIn: parent
+              color: "transparent"
+              border.width: 1
+              border.color: Util.alpha(level2.zoneColor, 0.32)
+            }
+            Rectangle {
+              width: 54; height: width; radius: width / 2
+              anchors.centerIn: parent
+              color: Util.alpha(level2.zoneColor, 0.14)
+              border.width: 1
+              border.color: Util.alpha(level2.zoneColor, 0.5)
+            }
+            Rectangle {
+              width: 18; height: width; radius: width / 2
+              anchors.centerIn: parent
+              color: level2.zoneColor
+            }
+            Text {
+              textFormat: Text.PlainText
+              anchors.horizontalCenter: parent.horizontalCenter
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.verticalCenterOffset: Style.space(42)
+              text: level2.ws ? strings.t("ws").arg(level2.ws.label) : ""
+              color: level2.zoneColor
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: true
+              font.letterSpacing: 0.6
+            }
+
+            // App stars around the workspace orbit.
+            Repeater {
+              model: level2.stars
+
+              Item {
+                id: starNode
+                required property var modelData
+                required property int index
+                readonly property bool selected: index === root.selectedStarIndex
+                width: 24
+                height: 24
+                x: level2.width / 2 + Math.cos(modelData.angle) * level2.starRadius - width / 2
+                y: level2.height / 2 + Math.sin(modelData.angle) * level2.starRadius - height / 2
+                z: 10
+
+                Rectangle {
+                  anchors.centerIn: parent
+                  width: starNode.modelData.active ? 30 : (starNode.selected ? 28 : 20)
+                  height: width
+                  radius: width / 2
+                  color: Util.alpha(starNode.modelData.color, starNode.modelData.active ? 0.20 : 0.12)
+                }
+                Rectangle {
+                  anchors.centerIn: parent
+                  width: starNode.modelData.active ? 10 : 7
+                  height: width
+                  radius: width / 2
+                  color: starNode.modelData.color
+                  border.width: starNode.modelData.active ? 1 : 0
+                  border.color: Commons.Color.popups.text
+                }
+                Rectangle {
+                  visible: starNode.selected
+                  anchors.centerIn: parent
+                  width: 32
+                  height: width
+                  radius: width / 2
+                  color: "transparent"
+                  border.width: 1
+                  border.color: Commons.Color.accent
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  y: parent.height + Style.space(2)
+                  width: Style.space(110)
+                  horizontalAlignment: Text.AlignHCenter
+                  text: starNode.modelData.app
+                  color: starNode.selected ? Commons.Color.popups.text : Util.alpha(Commons.Color.muted, 0.8)
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.caption
+                  elide: Text.ElideRight
+                }
+
+                MouseArea {
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  acceptedButtons: Qt.LeftButton | Qt.RightButton
+                  cursorShape: Qt.PointingHandCursor
+                  onEntered: root.showHover(starNode.modelData, mapToItem(card, width / 2, height / 2))
+                  onExited: root.hideHover(starNode.modelData.address)
+                  onClicked: function(mouse) {
+                    root.selectedStarIndex = starNode.index
+                    if (mouse.button === Qt.RightButton) root.openBtop(starNode.modelData)
+                    else root.focusWindow(starNode.modelData)
+                  }
+                }
+              }
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              anchors.centerIn: parent
+              visible: level2.stars.length === 0
+              text: root.loading ? strings.t("scanning") : strings.t("noStars")
+              color: Commons.Color.muted
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
           }
         }
 
+        // Footer hints.
         RowLayout {
           Layout.fillWidth: true
-          Layout.preferredHeight: Style.space(26)
+          Layout.preferredHeight: root.footerHeight
+          Layout.minimumHeight: root.footerHeight
+          Layout.maximumHeight: root.footerHeight
           Layout.topMargin: Style.space(6)
-          spacing: Style.space(8)
           Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
@@ -726,11 +1294,12 @@ Item {
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             horizontalAlignment: Text.AlignRight
+            elide: Text.ElideLeft
           }
         }
       }
 
-      // Hover resource card (compact ship-HUD style).
+      // Hover process/resource card.
       BorderSurface {
         id: hoverCard
         visible: root.hoverInfo !== null
@@ -814,11 +1383,29 @@ Item {
           Text {
             textFormat: Text.PlainText
             width: parent.width
-            text: hoverCard.visible && root.hoverInfo && root.hoverInfo.target
-              ? (strings.t("appCpu").arg(root.hoverInfo.target.cpu) + "  ·  "
-                 + strings.t("appMem").arg(root.hoverInfo.target.mem))
-              : ""
-            color: Commons.Color.accent
+            text: {
+              var p = root.hoverProcess
+              var t = root.hoverInfo && root.hoverInfo.target ? root.hoverInfo.target : null
+              if (!p) return t ? (strings.t("processLine").arg(t.app).arg(t.pid || "–")) : ""
+              return strings.t("processLine").arg(p.comm || (t ? t.app : "process")).arg(p.pid)
+            }
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: true
+            elide: Text.ElideRight
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            text: {
+              var p = root.hoverProcess
+              if (!p) return ""
+              if (p.count > 1) return strings.t("processTree").arg(p.count).arg(p.threads)
+              return strings.t("processSingle").arg(p.threads)
+            }
+            color: Commons.Color.muted
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             elide: Text.ElideRight
@@ -830,23 +1417,28 @@ Item {
             color: Util.alpha(Commons.Color.accent, 0.28)
           }
 
-          // Ship HUD resource bars: shield=MEM, armour=CPU, hull=TEMP.
+          // Process-only resources: CPU % and RSS share of RAM (direct + tree).
           Repeater {
-            model: [
-              { key: "mem", label: strings.t("mem"), pct: root.shieldPct, color: root.shieldColor, value: root.fmtPct(root.memPct) },
-              { key: "cpu", label: strings.t("cpu"), pct: root.armorPct, color: root.armorColor, value: root.fmtPct(root.cpuUsage) },
-              { key: "temp", label: strings.t("temp"), pct: root.hullPct, color: root.hullColor, value: root.fmtTemp(root.cpuTemp) }
-            ]
+            model: {
+              var p = root.hoverProcess
+              return [
+                { key: "cpu", label: strings.t("cpu"), pct: p ? Math.min(100, p.cpu) : 0,
+                  color: root.armorColor, value: p ? root.fmtCpu(p.cpu) : "–" },
+                { key: "mem", label: strings.t("mem"), pct: p ? Math.min(100, p.memPct) : 0,
+                  color: root.shieldColor,
+                  value: p ? root.fmtMem(p.rss) + " · " + root.fmtPct(p.memPct) : "–" }
+              ]
+            }
 
             Item {
               required property var modelData
               width: parent.width
-              height: Style.space(14)
+              height: Style.space(15)
 
               Text {
                 textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
-                width: Style.space(36)
+                width: Style.space(34)
                 text: modelData.label
                 color: Commons.Color.muted
                 font.family: Style.font.family
@@ -854,7 +1446,7 @@ Item {
               }
               Item {
                 anchors.left: parent.left
-                anchors.leftMargin: Style.space(40)
+                anchors.leftMargin: Style.space(38)
                 anchors.right: valueText.left
                 anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
@@ -876,12 +1468,13 @@ Item {
                 textFormat: Text.PlainText
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: Style.space(34)
+                width: Style.space(92)
                 horizontalAlignment: Text.AlignRight
                 text: modelData.value
                 color: modelData.color
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
+                elide: Text.ElideRight
               }
             }
           }

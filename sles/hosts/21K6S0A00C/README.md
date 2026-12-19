@@ -107,17 +107,21 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   and listens to session D-Bus `org.freedesktop.Notifications.Notify` via
   `dbus-monitor` (`eve-voice notification`, debounced). `omarchy-shell
   nunix.evevoice test <event>` / `state` for testing.
-- `omarchy/plugins/nunix.evestarmap/`: **Star Map** overlay (`Super+Alt+M`):
-  each screen is a zone, workspaces are orbit sub-zones with workspace labels,
-  apps/windows are colored star dots; hover a star for a small resource card
-  with app CPU/MEM and the shield/armour/hull bars = memory/CPU/temperature
-  (reusing the parked strip's HUD ideas + `Metrics.js`); click focuses the
-  window; Esc closes.
+- `omarchy/plugins/nunix.evestarmap/` + `local/bin/eve-btop`: **Star Map**
+  overlay (`Super+Alt+M`) with three zoom levels: **0.0** screens as
+  border-coloured zones, **1.0** workspaces as star systems, **2.0** apps as
+  stars. Wheel / `↑`/`↓` / `+`/`-` zoom, click a zone/system/star (or `←`/`→`
+  + `Enter`) to drill/focus, breadcrumb + `Esc`/Backspace out/close. Hover an
+  app star shows a process resource card: process comm/PID, process-tree proc
+  and thread counts, tree CPU% and RSS / % RAM (from `ps` + `/proc` snapshot,
+  not global metrics); right-click or `B` opens btop filtered to that process
+  (`eve-btop` via `omarchy-launch-tui`).
 - `omarchy/plugins/nunix.evesettings/`: compact **EVE UX settings** overlay
   (`Super+Alt+E`, 5-section rail: Interface, Target Locks, Local Chat, Ship
   Computer, Star Map). Toggles Welcome/Computer Voices/Warp Rumble/Target Beep/
   Notification Chime/Target Locks/Brackets through `eve-settings`; keybind
-  cheat sheet; quick buttons for Overview / Local [Jita] chat / Star Map.
+  cheat sheet; quick buttons for Overview / Local [Jita] chat / Star Map. Star
+  Map description names the 0.0/1.0/2.0 zoom levels and btop right-click.
 - `omarchy/plugins/nunix.evelocal/`: EVE Photon chat-style notification daemon —
   a configured clone of `omarchy.notifications` (`omarchy.clonedFrom` routes the
   `notifications` IPC target to it). Patched `Toast.qml` adds the

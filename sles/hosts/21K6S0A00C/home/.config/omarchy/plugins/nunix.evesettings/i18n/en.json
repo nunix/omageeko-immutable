@@ -16,7 +16,7 @@
   "ship.title": "Ship Computer",
   "ship.desc": "Voices are off by default except Welcome, Captain. Synthesized computer sounds stay on.",
   "starmap.title": "Star Map",
-  "starmap.desc": "Screens are zones, workspaces are sub-zones and windows are stars. Hover a star for resources.",
+  "starmap.desc": "0.0 screens as border-coloured zones, 1.0 workspaces as systems, 2.0 apps as stars. Hover a star for process resources; right-click opens btop.",
   "row.welcome.title": "Welcome, Captain",
   "row.welcome.desc": "Aura-style greeting on theme change and login.",
   "row.voices.title": "Ship Computer Voices",

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Open btop in a terminal with the given process (comm) preselected via filter.
+# Usage: eve-btop <comm> [pid]
+set -u
+
+comm="${1:-}"
+[[ -n $comm ]] || exit 0
+launcher="${OMARCHY_PATH:-$HOME/.local/share/omarchy}/bin/omarchy-launch-tui"
+btop_bin=$(command -v btop 2>/dev/null || true)
+[[ -n $btop_bin ]] || btop_bin="$HOME/.local/share/mise/shims/btop"
+
+if [[ ${EVE_BTOP_DRY_RUN:-} == 1 ]]; then
+  printf '%s\n' "$launcher" "--title=btop · $comm" "--app-id=org.omarchy.btop" "$btop_bin" "-f" "$comm"
+  exit 0
+fi
+
+exec "$launcher" "--title=btop · $comm" "--app-id=org.omarchy.btop" "$btop_bin" "-f" "$comm"
