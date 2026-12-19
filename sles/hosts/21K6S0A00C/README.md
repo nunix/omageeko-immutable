@@ -54,21 +54,25 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   sign-in. History in `~/.local/state/nunix-meet/sessions.json`.
 - `omarchy/themes/eve-online/`: the EVE Online theme — Photon UI `colors.toml`,
   translucent `shell.toml`/`hyprland.lua`, terminal overrides (0.82 opacity), and
-  eight 4K telescope backgrounds (`backgrounds/`). The first,
-  `1-webb-stephan-quintet.jpg`, has an official ESA/Webb 4K pan intro
-  (`backgrounds/intros/1-webb-stephan-quintet.mp4`, 6.9 s H.264 Level 5.1);
-  the background picker marks it LIVE and previews it via layer 03's
-  `tree-40-live-background-picker.patch`.
-- `omarchy/hooks/theme-set.d/22-eve-online-font`: while the `eve-online` theme is
-  active, installs `~/.config/fontconfig/conf.d/40-eve-online.conf` mapping
-  generic `monospace`/`sans-serif` to Eve Sans Neue (loaded before
-  `50-omarchy.conf`); removes it on other themes. If the font is missing (fresh
-  install) it writes nothing. Terminals keep JetBrainsMono Nerd Font.
-- `local/bin/eve-font-install`: installs CCP's Eve Sans Neue user-locally into
-  `~/.local/share/fonts/eve-sans-neue/` (from `~/Work/eve-online-theme/fonts/`
-  when present, else downloads the EVE client font archive) and re-runs the
-  theme-set hook. The CCP font is **not** in the repo (not redistributable);
-  run this once after a reinstall.
+  eight 4K telescope backgrounds (`backgrounds/`). Every background plays the
+  same one-shot 4 s 4K blue warp tunnel intro
+  (`backgrounds/intros/warp-tunnel.mp4`, H.264 High@5.1, Pexels 34188076
+  excerpt, fade in/out; the eight `<background>.mp4` entries are symlinks to
+  it) on theme switch and login. The background picker marks them LIVE and
+  previews them via layer 03's `tree-40-live-background-picker.patch`. The
+  earlier official ESA/Webb Stephan's Quintet pan intro is archived at
+  `~/Work/eve-online-theme/originals/`.
+- `omarchy/hooks/theme-set.d/23-eve-welcome` + `omarchy/hooks/post-boot.d/50-eve-welcome`
+  + `local/bin/eve-welcome` + `local/share/sounds/eve-online/welcome-captain.wav`:
+  "Welcome, Captain." easter egg. Aura-style voice approximation generated with
+  edge-tts (`en-US-AvaNeural`, rate -15%, pitch -5 Hz) and a light comm
+  band-pass/compressor filter; plays after selecting `eve-online` and on login
+  once the boot intro settles (only when the current theme is `eve-online`).
+  The real CCP Aura voice is proprietary and not used.
+- Eve Sans Neue font **reverted** to Omarchy defaults (JetBrainsMono Nerd Font /
+  Liberation Sans): the font hook, `40-eve-online.conf` alias, `eve-font-install`
+  helper and installed user fonts were removed. The 12 CCP OTFs remain only as
+  an archive in `~/Work/eve-online-theme/fonts/` (not in the repo).
 - `omarchy/plugins/nunix.evedock/`: EVE ship dock (Quickshell service plugin
   `nunix.evedock`, replaces `omarchy.dock`). Half-circle dome HUD: three
   30-segment rounded-rectangle arcs (cyan shield = memory, amber armour = CPU,
@@ -93,11 +97,10 @@ and the BLE privacy timer enabled.
   `omarchy-device-keyboard-toprow fnkeys` writes (run it with `--no-rebuild`: SLES boots GRUB2,
   `omarchy-boot-rebuild` has no backend; `hid_apple` loads on BT connect after `/etc` is mounted).
 
-Manual after the install: run `~/.local/bin/eve-font-install` for the EVE Sans Neue
-font (the theme, hook, plugin and backgrounds are in this profile; the CCP font is not),
-fingerprint enrollment (`omarchy-setup-security-fingerprint`; on a reinstall first
-`sles/tools/fprint-clear-storage --wipe`: the sensor keeps the old prints), Bluetooth
-pairing (MX Master / MX Keys reconnect after sleep thanks to the privacy timer).
+Manual after the install: fingerprint enrollment (`omarchy-setup-security-fingerprint`;
+on a reinstall first `sles/tools/fprint-clear-storage --wipe`: the sensor keeps the
+old prints), Bluetooth pairing (MX Master / MX Keys reconnect after sleep thanks to
+the privacy timer).
 
 SUSE InfraVPN: `home/.local/bin/suse-vpn` (bar widget `suse-vpn` in shell.json) plus the
 NetworkManager-openvpn packages in `host.packages`. The secrets are not in the repo: download the

@@ -1,0 +1,10 @@
+#!/bin/bash
+# EVE Online theme-set hook: Aura says "Welcome, Captain." after selecting the theme.
+set -u
+
+[[ "${1:-}" == "eve-online" ]] || exit 0
+[[ -x "$HOME/.local/bin/eve-welcome" ]] || exit 0
+
+# Detach so the theme switch is not held up by playback.
+setsid -f "$HOME/.local/bin/eve-welcome" >/dev/null 2>&1 </dev/null || true
+exit 0
