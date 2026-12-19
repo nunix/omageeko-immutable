@@ -1,28 +1,99 @@
 #!/bin/bash
-# Play an EVE Online voice/SFX event clip generated locally for the theme.
-# Usage: eve-voice <clip-name> [clip-name...]
-# Clips live in ~/.local/share/sounds/eve-online/<name>.wav.
+# Play EVE Online ship-computer / sound events for the theme.
+# Settings from ~/.config/omarchy/eve-ux.json control voices and SFX.
+# Usage: eve-voice [--force] <event>
+#   events: welcome | warp | target | notification | lock | unlock
+#   aliases: welcome-captain, warp-drive-active, target-locked,
+#            cynosural-field-detected, docking-permission-requested, undocking
 set -u
 
 SOUND_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/sounds/eve-online"
-[[ $# -gt 0 ]] || { echo "Usage: eve-voice <clip-name>" >&2; exit 2; }
+SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/eve-ux.json"
 
-play_clip() {
-  local file="$1"
-  [[ -f $file ]] || return 0
-  if command -v pw-play >/dev/null 2>&1; then
-    pw-play --volume=0.9 "$file" >/dev/null 2>&1
-  elif command -v paplay >/dev/null 2>&1; then
-    paplay "$file" >/dev/null 2>&1
-  elif command -v ffplay >/dev/null 2>&1; then
-    ffplay -nodisp -autoexit -loglevel quiet "$file" >/dev/null 2>&1
+FORCE=0
+if [[ ${1:-} == "--force" ]]; then
+  FORCE=1
+  shift
+fi
+EVENT="${1:-}"
+[[ -n $EVENT ]] || { echo "Usage: eve-voice [--force] <event>" >&2; exit 2; }
+
+case "$EVENT" in
+  welcome-captain) EVENT=welcome ;;
+  warp-drive-active) EVENT=warp ;;
+  target-locked) EVENT=target ;;
+  cynosural-field-detected) EVENT=notification ;;
+  docking-permission-requested) EVENT=lock ;;
+  undocking) EVENT=unlock ;;
+esac
+
+setting() {
+  local key="$1" val=""
+  if (( FORCE )); then
+    echo true
+    return
+  fi
+  if [[ -f $SETTINGS ]]; then
+    val=$(jq -r --arg k "$key" 'getpath($k | split(".")) // empty' "$SETTINGS" 2>/dev/null || true)
+  fi
+  if [[ $val == true || $val == false ]]; then
+    echo "$val"
+  else
+    case "$key" in
+      voices.welcome) echo true ;;
+      voices.shipComputer) echo false ;;
+      sounds.*) echo true ;;
+      *) echo false ;;
+    esac
   fi
 }
 
-for name in "$@"; do
-  name=${name%.wav}
-  file="$SOUND_DIR/$name.wav"
-  [[ -f $file ]] || continue
-  play_clip "$file"
-done
+play_file() {
+  local file="$1" delay="${2:-0}"
+  local player=""
+  for p in pw-play paplay ffplay; do
+    if command -v "$p" >/dev/null 2>&1; then player=$p; break; fi
+  done
+  [[ -n $player && -f $file ]] || return 0
+  (
+    if [[ $delay != "0" && $delay != "0.0" ]]; then sleep "$delay"; fi
+    case "$player" in
+      pw-play) pw-play --volume=0.9 "$file" >/dev/null 2>&1 ;;
+      paplay) paplay "$file" >/dev/null 2>&1 ;;
+      ffplay) ffplay -nodisp -autoexit -loglevel quiet "$file" >/dev/null 2>&1 ;;
+    esac
+  ) &
+}
+
+VOICES_SHIP=$(setting voices.shipComputer)
+VOICES_WELCOME=$(setting voices.welcome)
+SOUNDS_WARP=$(setting sounds.warpRumble)
+SOUNDS_TARGET=$(setting sounds.targetLockBeep)
+SOUNDS_NOTIFY=$(setting sounds.notificationChime)
+
+case "$EVENT" in
+  welcome)
+    [[ $VOICES_WELCOME == true ]] && play_file "$SOUND_DIR/welcome-captain.wav"
+    ;;
+  warp)
+    [[ $SOUNDS_WARP == true ]] && play_file "$SOUND_DIR/warp-rumble.wav"
+    [[ $VOICES_SHIP == true ]] && play_file "$SOUND_DIR/warp-drive-active-voice.wav" 0.35
+    ;;
+  target)
+    [[ $SOUNDS_TARGET == true ]] && play_file "$SOUND_DIR/target-lock-beep.wav"
+    [[ $VOICES_SHIP == true ]] && play_file "$SOUND_DIR/target-locked-voice.wav" 0.15
+    ;;
+  notification)
+    [[ $SOUNDS_NOTIFY == true ]] && play_file "$SOUND_DIR/cyno-chime.wav"
+    [[ $VOICES_SHIP == true ]] && play_file "$SOUND_DIR/cynosural-field-detected-voice.wav" 0.17
+    ;;
+  lock)
+    [[ $VOICES_SHIP == true ]] && play_file "$SOUND_DIR/docking-permission-requested-voice.wav"
+    ;;
+  unlock)
+    [[ $VOICES_SHIP == true ]] && play_file "$SOUND_DIR/undocking-voice.wav"
+    ;;
+esac
+
+wait
 exit 0

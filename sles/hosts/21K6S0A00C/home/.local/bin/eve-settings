@@ -1,0 +1,82 @@
+#!/bin/bash
+# Read/write EVE UX settings (shared by plugins, hooks and helpers).
+# Usage:
+#   eve-settings get <section.key>
+#   eve-settings set <section.key> <true|false>
+#   eve-settings defaults
+set -u
+
+FILE="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/eve-ux.json"
+
+default_for() {
+  case "$1" in
+    voices.welcome) echo true ;;
+    voices.shipComputer) echo false ;;
+    sounds.warpRumble | sounds.targetLockBeep | sounds.notificationChime) echo true ;;
+    targets.enabled | targets.brackets) echo true ;;
+    *) echo false ;;
+  esac
+}
+
+write_defaults() {
+  mkdir -p "$(dirname "$FILE")"
+  cat >"$FILE" <<'JSON'
+{
+  "version": 1,
+  "voices": {
+    "welcome": true,
+    "shipComputer": false
+  },
+  "sounds": {
+    "warpRumble": true,
+    "targetLockBeep": true,
+    "notificationChime": true
+  },
+  "targets": {
+    "enabled": true,
+    "brackets": true
+  }
+}
+JSON
+}
+
+case "${1:-}" in
+  get)
+    key="${2:-}"
+    [[ -n $key ]] || exit 2
+    val=""
+    if [[ -f $FILE ]]; then
+      val=$(jq -r --arg k "$key" 'getpath($k | split(".")) // empty' "$FILE" 2>/dev/null || true)
+    fi
+    if [[ $val == true || $val == false ]]; then
+      echo "$val"
+    else
+      default_for "$key"
+    fi
+    ;;
+  set)
+    key="${2:-}"
+    raw="${3:-}"
+    [[ -n $key && -n $raw ]] || exit 2
+    case "$raw" in
+      true | 1 | on | yes) val=true ;;
+      false | 0 | off | no) val=false ;;
+      *) echo "eve-settings: expected true or false" >&2; exit 2 ;;
+    esac
+    [[ -f $FILE ]] || write_defaults
+    tmp=$(mktemp "$FILE.XXXXXX") || exit 1
+    if jq --arg k "$key" --argjson v "$val" 'setpath($k | split("."); $v)' "$FILE" >"$tmp"; then
+      mv "$tmp" "$FILE"
+    else
+      rm -f "$tmp"
+      exit 1
+    fi
+    ;;
+  defaults)
+    write_defaults
+    ;;
+  *)
+    echo "Usage: eve-settings get <key> | set <key> <true|false> | defaults" >&2
+    exit 2
+    ;;
+esac

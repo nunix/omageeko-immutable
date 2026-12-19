@@ -28,18 +28,21 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   and `hyprctl reload`.
 - `hypr/bindings.lua`: the MX thumb-wheel workspace carousel, column swap, autoclicker
   (`~/.local/bin/autoclicker`, not part of omageeko: the key does nothing until it's
-  there), legacy dictation keys (only when dictation is installed). EVE theme override:
+  there), legacy dictation keys (only when dictation is installed). EVE theme overrides:
   `SUPER + TAB` rebinds from "Next workspace" to `omarchy-shell -q shell summon
-  nunix.eveoverview '{"advance":true}'` (frosted Photon Overview switcher).
-  `SUPER + SHIFT + TAB` remains the previous-workspace binding.
+  nunix.eveoverview '{"advance":true}'` (frosted Photon Overview switcher), and free
+  `SUPER + ALT + <letter>` shortcuts open theme tools without touching Omarchy defaults:
+  `O` Overview, `J` Local [Jita] chat (`omarchy-shell notifications showHistory`), `M`
+  Star Map, `E` EVE UX settings. `SUPER + SHIFT + TAB` remains previous-workspace.
 - `hypr/input.lua`: Mac-like touchpad (natural scroll, clickfinger, 3-finger swipes).
 - `omarchy/shell.json`: the live bar layout; dock pins Files (`folio`) and Brave
   (`brave-browser`) instead of Nautilus and Chromium. Carries the EVE UX plugins:
   `plugins` entries for `nunix.evedock` (`speedMode: net`), `nunix.eveoverview`,
-  `nunix.evevoice`, `nunix.evetargets` (`enabled/brackets/strip/sound` flags) and
-  `nunix.evelocal`; `disabledPlugins: ["omarchy.dock", "omarchy.notifications"]`
+  `nunix.evevoice`, `nunix.evetargets`, `nunix.evelocal`, `nunix.evestarmap` and
+  `nunix.evesettings`; `disabledPlugins: ["omarchy.dock", "omarchy.notifications"]`
   (the stock plugins stay installed but off; `cloneSourceRestores` lets disabling
-  `nunix.evelocal` restore `omarchy.notifications`).
+  `nunix.evelocal` restore `omarchy.notifications`). Shared EVE UX toggles live in
+  `omarchy/eve-ux.json` (below).
 - `omageeko/monitor-wake-kick`: the G9 drops HDMI-A-1 after deep standby and stays dark;
   `omageeko-monitor-wake-kick.service` (omageeko-hardware, enabled by layer 05) cycles
   DPMS when it reconnects.
@@ -67,35 +70,54 @@ User files (layer 04 copies them into `$HOME`; differing files are backed up):
   previews them via layer 03's `tree-40-live-background-picker.patch`. The
   earlier official ESA/Webb Stephan's Quintet pan intro is archived at
   `~/Work/eve-online-theme/originals/`.
+- `omarchy/eve-ux.json` + `local/bin/eve-settings`: shared EVE UX settings
+  (read by helpers, hooks and plugins, watched live by the settings/starmap
+  overlays). Defaults: `voices.welcome=true`, `voices.shipComputer=false` (all
+  non-welcome voice callouts off), `sounds.warpRumble/targetLockBeep/
+  notificationChime=true`, `targets.enabled/brackets=true`.
+  `eve-settings get|set|defaults`.
 - `omarchy/hooks/theme-set.d/23-eve-welcome` + `omarchy/hooks/post-boot.d/50-eve-welcome`
-  + `local/bin/eve-voice` (`local/bin/eve-welcome` kept as a wrapper) +
-  `local/share/sounds/eve-online/*.wav`: ship-computer / Aura callouts.
-  Generated locally with edge-tts (`en-US-AvaNeural`, rate -15%, pitch -5 Hz,
-  comm band-pass/compressor) plus synthesized rumble/beeps/chime (warp rumble,
-  target-lock double beep, cyno chime). Theme-set plays `warp-drive-active` then
-  `welcome-captain`; post-boot plays `warp-drive-active` then waits for the boot
-  warp intro (`owe status` `.intro`) to clear before `welcome-captain`. Only the
-  `eve-online` theme triggers them; the real CCP Aura voice is proprietary and
-  not used.
+  + `local/bin/eve-voice` (`local/bin/eve-welcome` wrapper) +
+  `local/share/sounds/eve-online/*.wav`: ship-computer / Aura callouts and SFX.
+  Voice lines generated with edge-tts (`en-US-AvaNeural`, rate -15%, pitch -5 Hz,
+  comm band-pass/compressor): `welcome-captain.wav` plus `*-voice.wav` for warp,
+  target, notification, lock, unlock. SFX synthesized locally: `warp-rumble.wav`,
+  `target-lock-beep.wav`, `cyno-chime.wav`. `eve-voice <event>` mixes voice/SFX
+  according to `eve-ux.json` (welcome voice by default; synthesized computer
+  sounds on; other voices off). Theme-set/post-boot play `warp` then
+  `welcome` after the warp intro settles; only on `eve-online`. CCP Aura voice is
+  proprietary and not used.
 - `omarchy/plugins/nunix.eveoverview/`: frosted Photon **Overview** overlay
-  (`overlay` kind; `Super+Tab`). `snapshot.sh` reads `hyprctl clients/workspaces/
-  monitors` and `ps` CPU/RSS; tabs Windows / Workspaces / Recent table with
-  columns Tab, Icon, Name, Workspace, Type, CPU/MEM; arrows/`j`/`k`, Tab/Shift+Tab
-  switch tabs, Enter/Space focuses, right-click Focus / Minimize / Close, Esc
-  closes; repeating `Super+Tab` advances selection. `keepLoaded: true`.
-- `omarchy/plugins/nunix.evetargets/`: optional target-lock eye candy (`service`
-  kind). Draws cyan corner brackets + target tag around the focused window
-  (click-through overlay layer), a top-centre "LOCKED" target strip with up to 5
-  recent windows and shield/armour/hull mini bars mapped to memory/CPU/temp,
-  and plays `target-locked` on focus changes. Toggle live with `omarchy-shell
-  nunix.evetargets toggle`; per-feature flags `enabled`, `brackets`, `strip`,
-  `sound` in its `shell.json` entry. Hidden under fullscreen windows.
+  (`overlay` kind; `Super+Tab` / `Super+Alt+O`). `snapshot.sh` reads
+  `hyprctl clients/workspaces/monitors` and `ps` CPU/RSS; tabs Windows /
+  Workspaces / Recent table with columns Tab, Icon, Name, Workspace, Type,
+  CPU/MEM; arrows/`j`/`k`, Tab/Shift+Tab switch tabs, Enter/Space focuses,
+  right-click Focus / Minimize / Close, Esc closes; repeating `Super+Tab`
+  advances selection. `keepLoaded: true`.
+- `omarchy/plugins/nunix.evetargets/`: optional target-lock **angle brackets**
+  around the focused window only (`service` kind; click-through overlay, cyan
+  Photon corners + mid-edge ticks, subtle lock-on animation, hidden under
+  fullscreen). Focus changes call `eve-voice target` (beep on by default; voice
+  off by default). Settings `targets.enabled`/`targets.brackets` in
+  `eve-ux.json`; `omarchy-shell nunix.evetargets toggle|set on|off|state`.
+  Removed after feedback: target tag/badge and top-centre locked-target strip;
+  its code/idea is parked at `~/Work/eve-online-theme/parked/locked-target-strip/`.
 - `omarchy/plugins/nunix.evevoice/`: service that polls
-  `omarchy-hyprland-session-locked` once a second for `docking-permission-requested`
-  on lock and `undocking` on unlock, and listens to session D-Bus
-  `org.freedesktop.Notifications.Notify` via `dbus-monitor` for
-  `cynosural-field-detected` on each notification (debounced). `omarchy-shell
-  nunix.evevoice test <clip>` / `state` for testing.
+  `omarchy-hyprland-session-locked` once a second (`eve-voice lock` / `unlock`)
+  and listens to session D-Bus `org.freedesktop.Notifications.Notify` via
+  `dbus-monitor` (`eve-voice notification`, debounced). `omarchy-shell
+  nunix.evevoice test <event>` / `state` for testing.
+- `omarchy/plugins/nunix.evestarmap/`: **Star Map** overlay (`Super+Alt+M`):
+  each screen is a zone, workspaces are orbit sub-zones with workspace labels,
+  apps/windows are colored star dots; hover a star for a small resource card
+  with app CPU/MEM and the shield/armour/hull bars = memory/CPU/temperature
+  (reusing the parked strip's HUD ideas + `Metrics.js`); click focuses the
+  window; Esc closes.
+- `omarchy/plugins/nunix.evesettings/`: compact **EVE UX settings** overlay
+  (`Super+Alt+E`, 5-section rail: Interface, Target Locks, Local Chat, Ship
+  Computer, Star Map). Toggles Welcome/Computer Voices/Warp Rumble/Target Beep/
+  Notification Chime/Target Locks/Brackets through `eve-settings`; keybind
+  cheat sheet; quick buttons for Overview / Local [Jita] chat / Star Map.
 - `omarchy/plugins/nunix.evelocal/`: EVE Photon chat-style notification daemon —
   a configured clone of `omarchy.notifications` (`omarchy.clonedFrom` routes the
   `notifications` IPC target to it). Patched `Toast.qml` adds the

@@ -31,6 +31,13 @@
 -- (replaces the default "Next workspace"; pressing again cycles rows).
 o.rebind("SUPER + TAB", "EVE Overview", "omarchy-shell -q shell summon nunix.eveoverview '{\"advance\":true}'")
 
+-- EVE Online UX shortcuts on unused SUPER+ALT+letter combos, so Omarchy's
+-- original bindings stay untouched.
+o.bind("SUPER + ALT + O", "EVE Overview", "omarchy-shell -q shell summon nunix.eveoverview '{}'")
+o.bind("SUPER + ALT + J", "EVE Local [Jita] chat", "omarchy-shell notifications showHistory")
+o.bind("SUPER + ALT + M", "EVE Star Map", "omarchy-shell -q shell summon nunix.evestarmap '{}'")
+o.bind("SUPER + ALT + E", "EVE UX settings", "omarchy-shell -q shell summon nunix.evesettings '{}'")
+
 -- omageeko (21K6S0A00C): MX thumb wheel cycles this monitor's workspaces 1-10,
 -- wrapping around, plus one free workspace (see docs/touchpad-and-mouse.md).
 -- These capture horizontal scrolling everywhere; use "SUPER + mouse_left" /

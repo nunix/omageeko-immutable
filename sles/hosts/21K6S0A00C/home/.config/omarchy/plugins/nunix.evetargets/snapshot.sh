@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fresh Hyprland clients and monitors snapshot for target brackets/strip.
+# Fresh Hyprland clients and monitors snapshot for target brackets.
 set -euo pipefail
 
 clients=$(hyprctl -j clients)

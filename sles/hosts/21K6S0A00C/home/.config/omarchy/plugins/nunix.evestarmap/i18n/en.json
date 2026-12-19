@@ -1,0 +1,18 @@
+{
+  "title": "STAR MAP",
+  "subtitle": "NEW EDEN · LOCAL CLUSTER",
+  "zones": "%1 zones",
+  "subzones": "%1 sub-zones",
+  "stars": "%1 stars",
+  "zone": "ZONE · %1",
+  "subzonesCount": "%1 sub-zones",
+  "active": "ACTIVE · %1",
+  "hint": "HOVER STAR = RESOURCES   CLICK = FOCUS   ESC = CLOSE",
+  "scanning": "Scanning…",
+  "mem": "MEM",
+  "cpu": "CPU",
+  "temp": "TEMP",
+  "appCpu": "App CPU %1",
+  "appMem": "App MEM %1",
+  "empty": "No star systems in range"
+}

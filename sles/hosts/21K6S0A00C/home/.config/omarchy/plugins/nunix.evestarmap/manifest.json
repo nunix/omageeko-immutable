@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.evestarmap",
+  "name": "EVE Star Map",
+  "version": "0.1.0",
+  "author": "nunix",
+  "description": "EVE-like star map of screens (zones), workspaces (sub-zones) and apps (stars); hover a star for its resource card",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "StarMap.qml"
+  }
+}

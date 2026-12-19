@@ -7,7 +7,7 @@
           "format": "HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
-          "verticalFormat": "HH\n—\nmm"
+          "verticalFormat": "HH\n\u2014\nmm"
         }
       ],
       "centerBegin": [
@@ -82,7 +82,7 @@
           "id": "omarchy.keyboard-layout"
         },
         {
-          "exec": "echo 󰅇",
+          "exec": "echo \udb80\udd47",
           "id": "clipboard",
           "interval": 86400,
           "onClick": "omarchy-shell shell toggle omarchy.clipboard",
@@ -160,14 +160,16 @@
       "id": "nunix.evevoice"
     },
     {
-      "id": "nunix.evetargets",
-      "enabled": true,
-      "brackets": true,
-      "strip": true,
-      "sound": true
+      "id": "nunix.evetargets"
     },
     {
       "id": "nunix.evelocal"
+    },
+    {
+      "id": "nunix.evestarmap"
+    },
+    {
+      "id": "nunix.evesettings"
     }
   ],
   "version": 1,

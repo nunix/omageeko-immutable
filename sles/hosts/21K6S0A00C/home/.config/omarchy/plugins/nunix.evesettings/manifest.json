@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.evesettings",
+  "name": "EVE UX Settings",
+  "version": "0.1.0",
+  "author": "nunix",
+  "description": "Compact EVE Photon settings pane for the EVE UX theme plugins, voices, sounds, target brackets and shortcuts",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Settings.qml"
+  }
+}

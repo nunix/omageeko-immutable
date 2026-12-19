@@ -1,4 +1,4 @@
 #!/bin/bash
 # Play the EVE Online "Welcome, Captain." Aura-style greeting.
 set -u
-exec "$HOME/.local/bin/eve-voice" welcome-captain
+exec "$HOME/.local/bin/eve-voice" welcome

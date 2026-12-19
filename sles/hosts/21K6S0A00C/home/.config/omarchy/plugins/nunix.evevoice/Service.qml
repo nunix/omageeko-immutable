@@ -46,7 +46,7 @@ Item {
       }
       if (locked === root.lastLocked) return
       root.lastLocked = locked
-      root.play(locked ? "docking-permission-requested" : "undocking")
+      root.play(locked ? "lock" : "unlock")
     }
   }
 
@@ -63,7 +63,7 @@ Item {
         var now = Date.now()
         if (now - root.lastNotifyAt < 1800) return
         root.lastNotifyAt = now
-        root.play("cynosural-field-detected")
+        root.play("notification")
       }
     }
     onExited: monitorRestart.restart()
@@ -79,10 +79,10 @@ Item {
   ShellIpc {
     target: "nunix.evevoice"
     function ping(): string { return "ok" }
-    function test(clip: string): string {
-      var allowed = ["warp-drive-active", "undocking", "docking-permission-requested", "target-locked", "cynosural-field-detected", "welcome-captain"]
-      if (allowed.indexOf(String(clip)) === -1) return "unknown"
-      root.play(String(clip))
+    function test(event: string): string {
+      var allowed = ["welcome", "warp", "target", "notification", "lock", "unlock"]
+      if (allowed.indexOf(String(event)) === -1) return "unknown"
+      root.play(String(event))
       return "ok"
     }
     function state(): string {

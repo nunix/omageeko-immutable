@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "nunix.evetargets",
   "name": "EVE Target Locks",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "nunix",
-  "description": "Optional EVE target-lock brackets around the focused window and a locked-target HUD strip with CPU/MEM/temp bars",
+  "description": "Optional EVE target-lock angle brackets around the focused window, with an optional lock tone",
   "kinds": [
     "service"
   ],

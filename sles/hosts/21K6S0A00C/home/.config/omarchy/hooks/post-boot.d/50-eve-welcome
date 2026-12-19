@@ -1,5 +1,5 @@
 #!/bin/bash
-# EVE Online login hook: warp-drive callout during the boot tunnel, then
+# EVE Online login hook: warp sound during the boot tunnel, then
 # "Welcome, Captain." once the intro settles.
 set -u
 
@@ -8,7 +8,7 @@ THEME=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null || true)
 [[ -x "$HOME/.local/bin/eve-voice" ]] || exit 0
 
 setsid -f bash -c '
-  "$HOME/.local/bin/eve-voice" warp-drive-active
+  "$HOME/.local/bin/eve-voice" warp
   deadline=$((SECONDS + 12))
   while (( SECONDS < deadline )); do
     intro=$(owe status 2>/dev/null | jq -r ".intro // false" 2>/dev/null || true)
@@ -16,6 +16,6 @@ setsid -f bash -c '
     sleep 0.2
   done
   sleep 0.5
-  "$HOME/.local/bin/eve-voice" welcome-captain
+  "$HOME/.local/bin/eve-voice" welcome
 ' >/dev/null 2>&1 </dev/null || true
 exit 0
