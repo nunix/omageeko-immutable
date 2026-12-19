@@ -34,7 +34,7 @@ o.rebind("SUPER + TAB", "EVE Overview", "omarchy-shell -q shell summon nunix.eve
 -- EVE Online UX shortcuts on unused SUPER+ALT+letter combos, so Omarchy's
 -- original bindings stay untouched.
 o.bind("SUPER + ALT + O", "EVE Overview", "omarchy-shell -q shell summon nunix.eveoverview '{}'")
-o.bind("SUPER + ALT + J", "EVE Local [Jita] chat", "omarchy-shell notifications showHistory")
+o.bind("SUPER + ALT + J", "EVE Local [Jita] chat", "eve-chat")
 o.bind("SUPER + ALT + M", "EVE Star Map", "omarchy-shell -q shell summon nunix.evestarmap '{}'")
 o.bind("SUPER + ALT + E", "EVE UX settings", "omarchy-shell -q shell summon nunix.evesettings '{}'")
 

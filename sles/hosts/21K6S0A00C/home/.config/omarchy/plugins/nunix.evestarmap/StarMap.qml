@@ -33,6 +33,8 @@ Item {
   property string selectedZone: ""
   property int selectedWorkspaceId: 0
   property int selectedStarIndex: 0
+  property string hoverZone: ""
+  property real rotationAngle: 0
   property var hoverInfo: null
 
   // System memory total (for process % of RAM) + CPU/temperature are kept
@@ -101,6 +103,16 @@ Item {
     var s = String(cls || "app"), h = 0
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997
     return palette[h % palette.length]
+  }
+
+  function hexToRgb(hex) {
+    var h = String(hex || "").replace("#", "")
+    if (h.length !== 6) return { r: 76, g: 152, b: 180 }
+    return {
+      r: parseInt(h.substring(0, 2), 16) || 0,
+      g: parseInt(h.substring(2, 4), 16) || 0,
+      b: parseInt(h.substring(4, 6), 16) || 0
+    }
   }
 
   function fmtMem(rssKb) {
@@ -253,10 +265,14 @@ Item {
         var aw = wsList.filter(function(w) { return Number(w.id) === activeId })[0]
         activeLabel = aw ? String(aw.name || aw.id) : String(activeId)
       }
+      var activeSubzones = workspaces.filter(function(w) { return w.active || w.stars.length > 0 }).length
+      var zcolor = root.zonePalette[mi % root.zonePalette.length]
+      var zrgb = root.hexToRgb(zcolor)
       out.push({
         name: mname,
         label: strings.t("zone").arg(mname),
-        color: root.zonePalette[mi % root.zonePalette.length],
+        color: zcolor,
+        r: zrgb.r, g: zrgb.g, b: zrgb.b,
         mx: Number(mon.x || 0),
         my: Number(mon.y || 0),
         mw: Number(mon.width || 1920),
@@ -266,6 +282,7 @@ Item {
         activeWorkspaceId: activeId,
         workspaces: workspaces,
         subzones: workspaces.length,
+        activeSubzones: activeSubzones,
         starCount: totalStars
       })
     }
@@ -280,6 +297,29 @@ Item {
   readonly property int zoneCount: zones.length
   readonly property int subzoneCount: zones.reduce(function(sum, z) { return sum + z.subzones }, 0)
   readonly property int starCount: zones.reduce(function(sum, z) { return sum + z.starCount }, 0)
+
+  // Elliptical 0.0 map: one slice per screen, sized by its active workspaces.
+  readonly property var pieSlices: {
+    var v = root.dataVersion
+    if (zones.length === 0) return []
+    var total = 0
+    for (var i = 0; i < zones.length; i++)
+      total += Math.max(1, Number(zones[i].activeSubzones) || 0)
+    if (total <= 0) return []
+    var out = []
+    var start = -Math.PI / 2
+    for (var j = 0; j < zones.length; j++) {
+      var z = zones[j]
+      var weight = Math.max(1, Number(z.activeSubzones) || 0)
+      var span = 2 * Math.PI * weight / total
+      out.push({
+        zone: z, index: j, weight: weight, start: start, end: start + span,
+        mid: start + span / 2, span: span
+      })
+      start += span
+    }
+    return out
+  }
 
   readonly property var zoneBounds: {
     if (zones.length === 0) return { x: 0, y: 0, w: 1, h: 1 }
@@ -346,6 +386,51 @@ Item {
   function lineLength(pos, areaW, areaH) {
     var dx = pos.x - areaW / 2, dy = pos.y - areaH / 2
     return Math.sqrt(dx * dx + dy * dy)
+  }
+
+  function pieGeometry(areaW, areaH) {
+    var cx = areaW / 2, cy = areaH / 2
+    var ry = Math.min(areaH * 0.40, 285)
+    var rx = Math.min(areaW * 0.39, ry * 1.55)
+    rx = Math.max(Style.space(120), rx)
+    ry = Math.max(Style.space(90), ry)
+    return { cx: cx, cy: cy, rx: rx, ry: ry }
+  }
+
+  function pieSliceAt(px, py, areaW, areaH) {
+    var g = root.pieGeometry(areaW, areaH)
+    var dx = (px - g.cx) / g.rx
+    var dy = (py - g.cy) / g.ry
+    if (dx * dx + dy * dy > 1.03) return null
+    var ang = Math.atan2(dy, dx)
+    if (ang < -Math.PI / 2) ang += 2 * Math.PI
+    var slices = root.pieSlices
+    for (var i = 0; i < slices.length; i++) {
+      if (ang >= slices[i].start && ang < slices[i].end) return slices[i]
+    }
+    return slices.length > 0 ? slices[slices.length - 1] : null
+  }
+
+  function orbitRadius(index, count, maxR) {
+    if (count <= 1) return maxR * 0.60
+    return maxR * (0.32 + 0.52 * (index / (count - 1)))
+  }
+
+  function orbitAngle(index, count, rotationDeg) {
+    var base = -Math.PI / 2 + index * (2 * Math.PI / Math.max(1, count))
+    var speed = 0.70 + 0.30 / Math.sqrt(index + 1)
+    return base + rotationDeg * (Math.PI / 180) * speed
+  }
+
+  function starPos(index, count, areaW, areaH, maxR) {
+    var r = root.orbitRadius(index, count, maxR)
+    var a = root.orbitAngle(index, count, root.rotationAngle)
+    return {
+      x: areaW / 2 + Math.cos(a) * r,
+      y: areaH / 2 + Math.sin(a) * r,
+      r: r,
+      angle: a
+    }
   }
 
   // ---------------------------------------------------------- selection
@@ -562,6 +647,16 @@ Item {
     repeat: true
     running: root.opened && root.hoverInfo === null
     onTriggered: root.refresh()
+  }
+
+  // Slow solar-system rotation at level 2; pauses while a star is hovered and
+  // respects the theme's reduce-motion toggle.
+  Timer {
+    id: solarOrbitTimer
+    interval: 40
+    repeat: true
+    running: root.opened && root.zoomLevel === 2 && root.hoverInfo === null && !Style.reduceMotion
+    onTriggered: root.rotationAngle = (root.rotationAngle + 0.08) % 360
   }
 
   Process {
@@ -822,129 +917,178 @@ Item {
           Layout.topMargin: Style.space(8)
           clip: true
 
-          // ============================================== LEVEL 0 · ZONES
+          // ============================================== LEVEL 0 · 0.0 PIE MAP
           Item {
             id: level0
             anchors.fill: parent
             visible: root.zoomLevel === 0
 
-            // Faint 0.0 map star dust + grid ticks.
+            // Faint background star dust.
             Repeater {
-              model: 42
+              model: 40
               Rectangle {
                 required property int index
                 width: index % 6 === 0 ? 2 : 1
                 height: width
                 radius: width / 2
                 color: Commons.Color.popups.text
-                opacity: 0.09 + ((index * 7) % 5) * 0.03
+                opacity: 0.08 + ((index * 7) % 5) * 0.03
                 x: ((index * 41 + 13) % 97) / 100 * level0.width
                 y: ((index * 59 + 19) % 97) / 100 * level0.height
               }
             }
-            Rectangle {
+
+            // Elliptical pie chart: one coloured slice per screen, sized by
+            // its number of active workspaces.
+            Canvas {
+              id: pieCanvas
               anchors.fill: parent
-              anchors.margins: Style.space(4)
-              color: "transparent"
-              border.width: 1
-              border.color: Util.alpha(Commons.Color.accent, 0.12)
+              onWidthChanged: requestPaint()
+              onHeightChanged: requestPaint()
+              onVisibleChanged: if (visible) requestPaint()
+              onPaint: {
+                var ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                var g = root.pieGeometry(width, height)
+                ctx.save()
+                ctx.translate(g.cx, g.cy)
+                ctx.scale(g.rx, g.ry)
+
+                ctx.beginPath()
+                ctx.arc(0, 0, 1, 0, 2 * Math.PI)
+                ctx.fillStyle = "rgba(10,13,17,0.52)"
+                ctx.fill()
+
+                var avg = (g.rx + g.ry) / 2
+                var slices = root.pieSlices
+                for (var i = 0; i < slices.length; i++) {
+                  var sl = slices[i]
+                  var z = sl.zone
+                  var selected = z.name === root.selectedZone
+                  var hovered = z.name === root.hoverZone
+                  var alpha = selected ? 0.34 : (hovered ? 0.26 : 0.14)
+                  ctx.beginPath()
+                  ctx.moveTo(0, 0)
+                  ctx.arc(0, 0, 0.97, sl.start, sl.end)
+                  ctx.closePath()
+                  ctx.fillStyle = "rgba(" + z.r + "," + z.g + "," + z.b + "," + alpha + ")"
+                  ctx.fill()
+                  ctx.lineWidth = (selected ? 3.4 : (hovered ? 2.5 : 1.6)) / avg
+                  ctx.strokeStyle = z.color
+                  ctx.stroke()
+                }
+
+                // Photon orbit rings.
+                ctx.beginPath()
+                ctx.arc(0, 0, 1, 0, 2 * Math.PI)
+                ctx.lineWidth = 1.2 / avg
+                ctx.strokeStyle = "rgba(76,152,180,0.42)"
+                ctx.stroke()
+                ctx.beginPath()
+                ctx.arc(0, 0, 0.25, 0, 2 * Math.PI)
+                ctx.lineWidth = 1 / avg
+                ctx.strokeStyle = "rgba(76,152,180,0.30)"
+                ctx.stroke()
+                ctx.restore()
+              }
+            }
+
+            Connections {
+              target: root
+              function onDataVersionChanged() { if (root.zoomLevel === 0) pieCanvas.requestPaint() }
+              function onSelectedZoneChanged() { if (root.zoomLevel === 0) pieCanvas.requestPaint() }
+              function onHoverZoneChanged() { if (root.zoomLevel === 0) pieCanvas.requestPaint() }
             }
 
             Repeater {
-              model: root.zones
+              model: root.pieSlices
 
-              Rectangle {
-                id: zoneRegion
+              Item {
+                id: sliceLabel
                 required property var modelData
-                required property int index
-                readonly property var geo: root.zoneRect(modelData, level0.width, level0.height)
-                readonly property bool selected: root.selectedZone === modelData.name
+                readonly property var g: root.pieGeometry(level0.width, level0.height)
+                readonly property real lx: g.cx + Math.cos(modelData.mid) * g.rx * 0.58
+                readonly property real ly: g.cy + Math.sin(modelData.mid) * g.ry * 0.58
+                x: lx - width / 2
+                y: ly - height / 2
+                width: 200
+                height: 56
 
-                x: geo.x
-                y: geo.y
-                width: geo.w
-                height: geo.h
-                radius: 2
-                color: Util.alpha(modelData.color, zoneMouse.containsMouse ? 0.16 : (selected ? 0.11 : 0.055))
-                border.width: selected ? 3 : 2
-                border.color: selected ? modelData.color : Util.alpha(modelData.color, 0.72)
-
-                Behavior on color { ColorAnimation { duration: Style.duration(130) } }
-
-                // Inner border for the "border colour" region look.
-                Rectangle {
-                  anchors.fill: parent
-                  anchors.margins: Style.space(6)
-                  color: "transparent"
-                  border.width: 1
-                  border.color: Util.alpha(zoneRegion.modelData.color, 0.28)
-                  radius: 1
-                }
-
-                Text {
-                  textFormat: Text.PlainText
-                  x: Style.space(12)
-                  y: Style.space(10)
-                  text: zoneRegion.modelData.label
-                  color: zoneRegion.modelData.color
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.bodySmall
-                  font.bold: true
-                  font.letterSpacing: 0.8
-                }
-
-                Text {
-                  textFormat: Text.PlainText
-                  x: Style.space(12)
-                  y: Style.space(28)
-                  text: (zoneRegion.modelData.focused ? strings.t("focused") + " · " : "")
-                    + strings.t("zoneSystems").arg(zoneRegion.modelData.subzones)
-                      .arg(zoneRegion.modelData.starCount)
-                  color: Commons.Color.muted
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.caption
-                  font.letterSpacing: 0.3
-                }
-
-                Text {
-                  textFormat: Text.PlainText
+                Column {
                   anchors.centerIn: parent
-                  width: parent.width - Style.space(24)
-                  horizontalAlignment: Text.AlignHCenter
-                  elide: Text.ElideRight
-                  text: zoneRegion.modelData.name
-                  color: Util.alpha(zoneRegion.modelData.color, 0.84)
-                  font.family: Style.font.family
-                  font.pixelSize: Math.max(Style.font.title, Math.min(Style.font.display, parent.height * 0.20))
-                  font.bold: true
-                  font.letterSpacing: 1.2
-                }
-
-                Text {
-                  textFormat: Text.PlainText
-                  anchors.horizontalCenter: parent.horizontalCenter
-                  anchors.bottom: parent.bottom
-                  anchors.bottomMargin: Style.space(10)
-                  text: strings.t("clickZone")
-                  color: Util.alpha(Commons.Color.muted, 0.75)
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.caption
-                  font.letterSpacing: 0.4
-                }
-
-                MouseArea {
-                  id: zoneMouse
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  acceptedButtons: Qt.LeftButton
-                  cursorShape: Qt.PointingHandCursor
-                  onEntered: root.selectZone(zoneRegion.modelData.name)
-                  onClicked: {
-                    root.selectZone(zoneRegion.modelData.name)
-                    root.zoomLevel = 1
-                    root.hoverInfo = null
+                  spacing: 1
+                  Text {
+                    textFormat: Text.PlainText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: modelData.zone.name
+                    color: modelData.zone.name === root.selectedZone || modelData.zone.name === root.hoverZone
+                      ? Commons.Color.popups.text : modelData.zone.color
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.body
+                    font.bold: true
+                    font.letterSpacing: 0.8
+                  }
+                  Text {
+                    textFormat: Text.PlainText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: strings.t("zoneActive").arg(modelData.zone.activeSubzones).arg(modelData.zone.starCount)
+                    color: Commons.Color.muted
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.caption
+                  }
+                  Text {
+                    textFormat: Text.PlainText
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: modelData.zone.focused
+                    text: strings.t("focused")
+                    color: Commons.Color.accent
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.caption
+                    font.letterSpacing: 0.4
                   }
                 }
+              }
+            }
+
+            // Centre "0.0" hub.
+            Rectangle {
+              width: Style.space(50); height: width; radius: width / 2
+              anchors.centerIn: parent
+              color: Util.alpha(Commons.Color.background, 0.92)
+              border.width: 1
+              border.color: Util.alpha(Commons.Color.accent, 0.65)
+            }
+            Text {
+              textFormat: Text.PlainText
+              anchors.centerIn: parent
+              text: "0.0"
+              color: Commons.Color.accent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              font.bold: true
+              font.letterSpacing: 0.5
+            }
+
+            MouseArea {
+              id: pieMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              acceptedButtons: Qt.LeftButton
+              property var hoverSlice: null
+              cursorShape: hoverSlice ? Qt.PointingHandCursor : Qt.ArrowCursor
+              onPositionChanged: function(mouse) {
+                var s = root.pieSliceAt(mouse.x, mouse.y, level0.width, level0.height)
+                hoverSlice = s
+                root.hoverZone = s ? s.zone.name : ""
+              }
+              onExited: { hoverSlice = null; root.hoverZone = "" }
+              onClicked: function(mouse) {
+                var s = root.pieSliceAt(mouse.x, mouse.y, level0.width, level0.height)
+                if (!s) return
+                root.selectZone(s.zone.name)
+                root.hoverZone = ""
+                root.zoomLevel = 1
+                root.hoverInfo = null
               }
             }
 
@@ -1125,7 +1269,7 @@ Item {
             }
           }
 
-          // ============================================ LEVEL 2 · STARS
+          // ===================================== LEVEL 2 · SOLAR SYSTEM
           Item {
             id: level2
             anchors.fill: parent
@@ -1134,17 +1278,8 @@ Item {
             readonly property var ws: root.selectedWorkspaceData
             readonly property var zone: root.selectedZoneData
             readonly property var stars: root.selectedStars
-            readonly property real starRadius: Math.min(width, height) * 0.32
+            readonly property real systemMaxR: Math.min(width, height) * 0.36
             readonly property color zoneColor: zone ? zone.color : Commons.Color.accent
-
-            Rectangle {
-              anchors.fill: parent
-              anchors.margins: Style.space(4)
-              color: Util.alpha(level2.zoneColor, 0.02)
-              border.width: 1
-              border.color: Util.alpha(level2.zoneColor, 0.25)
-              radius: 2
-            }
 
             // Background star dust.
             Repeater {
@@ -1161,25 +1296,45 @@ Item {
               }
             }
 
-            // Orbit ring + central workspace star.
+            // One concentric ring per app/process.
+            Repeater {
+              model: level2.stars
+
+              Rectangle {
+                required property var modelData
+                required property int index
+                readonly property real r: root.orbitRadius(index, level2.stars.length, level2.systemMaxR)
+                readonly property bool hovered: !!root.hoverInfo && root.hoverInfo.target
+                  && root.hoverInfo.target.address === modelData.address
+                anchors.centerIn: parent
+                width: r * 2
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.width: hovered || index === root.selectedStarIndex ? 1.5 : 1
+                border.color: hovered
+                  ? Util.alpha(Commons.Color.accent, 0.65)
+                  : (index === root.selectedStarIndex
+                    ? Util.alpha(level2.zoneColor, 0.55)
+                    : Util.alpha(level2.zoneColor, 0.22))
+              }
+            }
+
+            // Central workspace sun.
             Rectangle {
-              width: level2.starRadius * 2
-              height: width
-              radius: width / 2
+              width: 62; height: width; radius: width / 2
               anchors.centerIn: parent
-              color: "transparent"
-              border.width: 1
-              border.color: Util.alpha(level2.zoneColor, 0.32)
+              color: Util.alpha(level2.zoneColor, 0.10)
             }
             Rectangle {
-              width: 54; height: width; radius: width / 2
+              width: 44; height: width; radius: width / 2
               anchors.centerIn: parent
-              color: Util.alpha(level2.zoneColor, 0.14)
+              color: Util.alpha(level2.zoneColor, 0.20)
               border.width: 1
-              border.color: Util.alpha(level2.zoneColor, 0.5)
+              border.color: Util.alpha(level2.zoneColor, 0.55)
             }
             Rectangle {
-              width: 18; height: width; radius: width / 2
+              width: 16; height: width; radius: width / 2
               anchors.centerIn: parent
               color: level2.zoneColor
             }
@@ -1196,7 +1351,7 @@ Item {
               font.letterSpacing: 0.6
             }
 
-            // App stars around the workspace orbit.
+            // Apps/processes as planets on their own rings, slowly rotating.
             Repeater {
               model: level2.stars
 
@@ -1204,19 +1359,22 @@ Item {
                 id: starNode
                 required property var modelData
                 required property int index
+                readonly property var pos: root.starPos(index, level2.stars.length, level2.width, level2.height, level2.systemMaxR)
                 readonly property bool selected: index === root.selectedStarIndex
+                readonly property bool hovered: !!root.hoverInfo && root.hoverInfo.target
+                  && root.hoverInfo.target.address === modelData.address
                 width: 24
                 height: 24
-                x: level2.width / 2 + Math.cos(modelData.angle) * level2.starRadius - width / 2
-                y: level2.height / 2 + Math.sin(modelData.angle) * level2.starRadius - height / 2
+                x: pos.x - width / 2
+                y: pos.y - height / 2
                 z: 10
 
                 Rectangle {
                   anchors.centerIn: parent
-                  width: starNode.modelData.active ? 30 : (starNode.selected ? 28 : 20)
+                  width: starNode.hovered ? 34 : (starNode.modelData.active || starNode.selected ? 30 : 22)
                   height: width
                   radius: width / 2
-                  color: Util.alpha(starNode.modelData.color, starNode.modelData.active ? 0.20 : 0.12)
+                  color: Util.alpha(starNode.modelData.color, starNode.hovered ? 0.28 : (starNode.modelData.active ? 0.20 : 0.12))
                 }
                 Rectangle {
                   anchors.centerIn: parent
@@ -1245,7 +1403,8 @@ Item {
                   width: Style.space(110)
                   horizontalAlignment: Text.AlignHCenter
                   text: starNode.modelData.app
-                  color: starNode.selected ? Commons.Color.popups.text : Util.alpha(Commons.Color.muted, 0.8)
+                  color: starNode.selected || starNode.hovered
+                    ? Commons.Color.popups.text : Util.alpha(Commons.Color.muted, 0.8)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                   elide: Text.ElideRight

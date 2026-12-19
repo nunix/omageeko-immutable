@@ -648,7 +648,7 @@ Item {
                   fontSize: Style.font.caption
                   horizontalPadding: Style.space(10)
                   verticalPadding: Style.space(5)
-                  onClicked: root.openPlugin(["omarchy-shell", "notifications", "showHistory"])
+                  onClicked: root.openPlugin([root.homeDir + "/.local/bin/eve-chat"])
                 }
                 Item { Layout.fillWidth: true }
               }

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Toggle the EVE Local [Jita] chat window on/off with the same keybind:
+# shows notification history when hidden, clears on-screen cards when shown.
+set -u
+
+probe=$(omarchy-shell notifications probe 2>/dev/null || true)
+count=$(jq -r '.toasts // 0' <<<"$probe" 2>/dev/null || echo 0)
+if [[ $count =~ ^[0-9]+$ ]] && (( count > 0 )); then
+  omarchy-shell -q notifications dismissAll
+else
+  omarchy-shell -q notifications showHistory
+fi
+exit 0
