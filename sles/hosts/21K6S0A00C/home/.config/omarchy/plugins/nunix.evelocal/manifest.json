@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.evelocal",
+  "name": "EVE Local Chat Notifications",
+  "version": "2.0.0",
+  "author": "nunix",
+  "description": "Omarchy notification daemon restyled as EVE Online Photon chat windows (Local [Jita] / Corp / System)",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.notifications"
+  }
+}

@@ -128,7 +128,8 @@
     "position": "top"
   },
   "disabledPlugins": [
-    "omarchy.dock"
+    "omarchy.dock",
+    "omarchy.notifications"
   ],
   "dock": {
     "pinned": [
@@ -151,7 +152,26 @@
     {
       "id": "nunix.evedock",
       "speedMode": "net"
+    },
+    {
+      "id": "nunix.eveoverview"
+    },
+    {
+      "id": "nunix.evevoice"
+    },
+    {
+      "id": "nunix.evetargets",
+      "enabled": true,
+      "brackets": true,
+      "strip": true,
+      "sound": true
+    },
+    {
+      "id": "nunix.evelocal"
     }
   ],
-  "version": 1
+  "version": 1,
+  "cloneSourceRestores": [
+    "nunix.evelocal"
+  ]
 }

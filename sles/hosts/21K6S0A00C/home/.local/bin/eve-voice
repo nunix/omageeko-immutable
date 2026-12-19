@@ -1,0 +1,28 @@
+#!/bin/bash
+# Play an EVE Online voice/SFX event clip generated locally for the theme.
+# Usage: eve-voice <clip-name> [clip-name...]
+# Clips live in ~/.local/share/sounds/eve-online/<name>.wav.
+set -u
+
+SOUND_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/sounds/eve-online"
+[[ $# -gt 0 ]] || { echo "Usage: eve-voice <clip-name>" >&2; exit 2; }
+
+play_clip() {
+  local file="$1"
+  [[ -f $file ]] || return 0
+  if command -v pw-play >/dev/null 2>&1; then
+    pw-play --volume=0.9 "$file" >/dev/null 2>&1
+  elif command -v paplay >/dev/null 2>&1; then
+    paplay "$file" >/dev/null 2>&1
+  elif command -v ffplay >/dev/null 2>&1; then
+    ffplay -nodisp -autoexit -loglevel quiet "$file" >/dev/null 2>&1
+  fi
+}
+
+for name in "$@"; do
+  name=${name%.wav}
+  file="$SOUND_DIR/$name.wav"
+  [[ -f $file ]] || continue
+  play_clip "$file"
+done
+exit 0

@@ -1,0 +1,9 @@
+{
+  "eve.local": "Local [Jita]",
+  "eve.corp": "Corp",
+  "eve.system": "System",
+  "eve.pilots": "%1 pilots",
+  "eve.unread": "%1 unread",
+  "eve.mission": "MISSION COMPLETE",
+  "eve.agent": "AGENT"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.eveoverview",
+  "name": "EVE Overview",
+  "version": "0.1.0",
+  "author": "nunix",
+  "description": "Frosted Photon Overview window and workspace switcher for Super+Tab",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Overview.qml"
+  }
+}

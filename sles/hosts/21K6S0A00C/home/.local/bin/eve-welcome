@@ -1,15 +1,4 @@
 #!/bin/bash
 # Play the EVE Online "Welcome, Captain." Aura-style greeting.
 set -u
-
-SOUND="${XDG_DATA_HOME:-$HOME/.local/share}/sounds/eve-online/welcome-captain.wav"
-[[ -f $SOUND ]] || exit 0
-
-if command -v pw-play >/dev/null 2>&1; then
-  exec pw-play --volume=0.9 "$SOUND" >/dev/null 2>&1
-elif command -v paplay >/dev/null 2>&1; then
-  exec paplay "$SOUND" >/dev/null 2>&1
-elif command -v ffplay >/dev/null 2>&1; then
-  exec ffplay -nodisp -autoexit -loglevel quiet "$SOUND" >/dev/null 2>&1
-fi
-exit 0
+exec "$HOME/.local/bin/eve-voice" welcome-captain

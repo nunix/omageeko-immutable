@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "nunix.evevoice",
+  "name": "EVE Ship Computer",
+  "version": "0.1.0",
+  "author": "nunix",
+  "description": "EVE Online ship-computer callouts for lock/unlock and notifications",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

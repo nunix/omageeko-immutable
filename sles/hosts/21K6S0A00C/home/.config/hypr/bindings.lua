@@ -27,6 +27,10 @@
 -- o.bind("SUPER + H", nil, "voxtype record toggle")
 -- o.bind("SUPER + PERIOD", nil, { panel = "omarchy.emojis" })
 
+-- EVE Online theme: Super+Tab opens the frosty Photon Overview switcher
+-- (replaces the default "Next workspace"; pressing again cycles rows).
+o.rebind("SUPER + TAB", "EVE Overview", "omarchy-shell -q shell summon nunix.eveoverview '{\"advance\":true}'")
+
 -- omageeko (21K6S0A00C): MX thumb wheel cycles this monitor's workspaces 1-10,
 -- wrapping around, plus one free workspace (see docs/touchpad-and-mouse.md).
 -- These capture horizontal scrolling everywhere; use "SUPER + mouse_left" /
